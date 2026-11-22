@@ -1247,6 +1247,8 @@
     let apiKeyId = "your_api_key_here";
     let movieUpload = null;
     let movieUploadQueue = [];
+    const MOVIE_CHUNK_SIZE = 256 * 1024;
+    const MOVIE_ACK_TIMEOUT = 45000;
     let peer = null;
     let dataConn = null;
     let localStream = null;
@@ -1386,6 +1388,7 @@
         return;
       }
 
+      if (inputVal !== peerTargetId && movieUpload) failMovieUpload("Destination modifiée : envoi arrêté.");
       peerTargetId = inputVal;
       localStorage.setItem('bbox_peer_target_id', peerTargetId);
 
@@ -1451,9 +1454,10 @@
       }
 
       updateStatus('orange', 'Recherche...');
-      dataConn = peer.connect(peerTargetId, { reliable: true });
+      const conn = dataConn = peer.connect(peerTargetId, { reliable: true });
 
-      dataConn.on('open', () => {
+      conn.on('open', () => {
+        if (conn !== dataConn) return;
         console.log("✅ Connecté au réveil");
         updateStatus('green', 'Connecté');
         if (retryTimer) {
@@ -1461,10 +1465,11 @@
           retryTimer = null;
         }
         dataConn.send({ type: 'video', action: 'list' });
+        resumeMovieUpload();
       });
 
-      dataConn.on('data', (data) => {
-        if (!data || typeof data !== 'object') return;
+      conn.on('data', (data) => {
+        if (conn !== dataConn || !data || typeof data !== 'object') return;
         if (data.type === 'learn_status') {
           showToast(`IR : ${data.message || data.status}`, 4000);
         } else if (data.type === 'tv_status' && !data.ok) {
@@ -1496,29 +1501,23 @@
           renderVideoList(data.videos);
         } else if (data.type === 'movie_list_error') {
           showToast(data.error || "Impossible de charger les films.");
-        } else if (data.type === 'movie_upload_ready') {
-          sendNextMovieChunk(data.uploadId);
-        } else if (data.type === 'movie_upload_chunk_ack') {
-          updateMovieUploadProgress(data.receivedBytes);
-          sendNextMovieChunk(data.uploadId);
-        } else if (data.type === 'movie_upload_complete_ack') {
-          document.getElementById('movie-upload-input').value = '';
-          movieUpload = null;
-          startNextMovieUpload();
-        } else if (data.type === 'movie_upload_error') {
-          movieUpload = null;
-          movieUploadQueue = [];
-          document.getElementById('movie-upload-status').textContent = '';
-          showToast(data.error || "Échec de l'envoi du film.");
+        } else if (data.type?.startsWith?.('movie_upload_')) {
+          handleMovieUploadReply(data);
         }
       });
 
-      dataConn.on('close', () => {
+      conn.on('close', () => {
+        if (conn !== dataConn) return;
+        if (movieUpload && !movieUpload.paused) {
+          clearMovieUploadRequest(movieUpload);
+          setMovieUploadStatus(`Connexion interrompue : reprise de ${movieUpload.file.name} à la reconnexion…`);
+        }
         updateStatus('red', 'Déconnecté');
         scheduleRetry(4000);
       });
 
-      dataConn.on('error', (err) => {
+      conn.on('error', (err) => {
+        if (conn !== dataConn) return;
         console.error("Erreur DataChannel :", err);
         updateStatus('red', 'Échec de liaison');
         scheduleRetry(5000);
@@ -2087,19 +2086,23 @@
 
     function uploadMovie() {
       const input = document.getElementById('movie-upload-input');
-      const status = document.getElementById('movie-upload-status');
-      const files = Array.from(input.files);
-      if (!files.length) {
-        showToast("Sélectionnez au moins un film avant l'envoi.");
-        return;
-      }
-
       if (!dataConn || !dataConn.open) {
         showToast("Non connecté.");
         return;
       }
+      if (movieUpload?.paused) {
+        movieUpload.paused = false;
+        movieUpload.retries = 0;
+        resumeMovieUpload();
+        return;
+      }
       if (movieUpload || movieUploadQueue.length) {
         showToast("Un envoi est déjà en cours.");
+        return;
+      }
+      const files = Array.from(input.files);
+      if (!files.length) {
+        showToast("Sélectionnez au moins un film avant l'envoi.");
         return;
       }
 
@@ -2108,54 +2111,127 @@
     }
 
     function startNextMovieUpload() {
-      if (movieUpload || !movieUploadQueue.length) {
-        if (!movieUpload && !movieUploadQueue.length) {
-          document.getElementById('movie-upload-status').textContent = 'Tous les films sont enregistrés.';
-        }
+      if (movieUpload) return;
+      if (!movieUploadQueue.length) {
+        document.getElementById('movie-upload-input').value = '';
+        setMovieUploadStatus('Tous les films sont enregistrés.');
         return;
       }
 
       const file = movieUploadQueue.shift();
       const uploadId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      movieUpload = { uploadId, file, offset: 0 };
-      document.getElementById('movie-upload-status').textContent =
-        `Préparation de ${file.name} (${movieUploadQueue.length} restant(s))…`;
-      dataConn.send({
-        type: 'movie_upload_start',
-        uploadId,
-        name: file.name,
-        size: file.size
-      });
+      movieUpload = { uploadId, file, offset: 0, sequence: 0, retries: 0 };
+      resumeMovieUpload();
     }
 
-    async function sendNextMovieChunk(uploadId) {
-      if (!movieUpload || movieUpload.uploadId !== uploadId) return;
-      if (!dataConn || !dataConn.open) {
-        movieUpload = null;
-        document.getElementById('movie-upload-status').textContent = '';
-        showToast("Connexion interrompue pendant l'envoi du film.");
-        return;
-      }
-      if (movieUpload.offset >= movieUpload.file.size) {
-        dataConn.send({ type: 'movie_upload_complete', uploadId });
-        return;
-      }
+    function setMovieUploadStatus(text) {
+      document.getElementById('movie-upload-status').textContent = text;
+    }
 
+    function clearMovieUploadRequest(upload) {
+      clearTimeout(upload.timer);
+      upload.pending = null;
+      upload.sequence++;
+    }
+
+    function failMovieUpload(message) {
+      if (movieUpload) clearMovieUploadRequest(movieUpload);
+      movieUpload = null;
+      movieUploadQueue = [];
+      setMovieUploadStatus(message);
+      showToast(message);
+    }
+
+    function retryMovieUpload(upload) {
+      clearMovieUploadRequest(upload);
+      if (!dataConn?.open) {
+        setMovieUploadStatus(`Connexion interrompue : reprise de ${upload.file.name} à la reconnexion…`);
+        return;
+      }
+      if (++upload.retries > 4) {
+        upload.paused = true;
+        setMovieUploadStatus(`Envoi de ${upload.file.name} en pause. Appuyez sur « Envoyer le film » pour reprendre.`);
+        return;
+      }
+      setMovieUploadStatus(`Connexion instable : reprise de ${upload.file.name}…`);
+      upload.timer = setTimeout(resumeMovieUpload, 1500);
+    }
+
+    function sendMovieUploadRequest(upload, message, ack) {
+      if (!dataConn?.open) return retryMovieUpload(upload);
+      const requestId = ++upload.sequence;
+      upload.pending = { requestId, ack };
+      upload.timer = setTimeout(() => retryMovieUpload(upload), MOVIE_ACK_TIMEOUT);
       try {
-        const chunk = await movieUpload.file.slice(movieUpload.offset, movieUpload.offset + 64 * 1024).arrayBuffer();
-        movieUpload.offset += chunk.byteLength;
-        dataConn.send({ type: 'movie_upload_chunk', uploadId, chunk });
+        dataConn.send({ ...message, uploadId: upload.uploadId, requestId });
       } catch (error) {
-        movieUpload = null;
-        document.getElementById('movie-upload-status').textContent = '';
-        showToast("Impossible de lire le film sélectionné.");
+        console.warn('Envoi de film interrompu :', error);
+        retryMovieUpload(upload);
       }
     }
 
-    function updateMovieUploadProgress(receivedBytes) {
-      if (!movieUpload) return;
-      const percent = Math.round((receivedBytes / movieUpload.file.size) * 100);
-      document.getElementById('movie-upload-status').textContent = `Envoi : ${percent} %`;
+    function resumeMovieUpload() {
+      const upload = movieUpload;
+      if (!upload || upload.paused) return;
+      clearMovieUploadRequest(upload);
+      if (!dataConn?.open) return retryMovieUpload(upload);
+      setMovieUploadStatus(`Synchronisation de ${upload.file.name} (${movieUploadQueue.length} restant(s))…`);
+      sendMovieUploadRequest(upload, {
+        type: 'movie_upload_start',
+        name: upload.file.name,
+        size: upload.file.size
+      }, 'movie_upload_ready');
+    }
+
+    function handleMovieUploadReply(data) {
+      const upload = movieUpload;
+      const pending = upload?.pending;
+      if (!pending || data.uploadId !== upload.uploadId) return;
+      if (data.requestId == null) {
+        failMovieUpload("Mettez à jour et rechargez aussi la page de Jacqueline avant d'envoyer un film.");
+        return;
+      }
+      if (data.requestId !== pending.requestId) return;
+      if (data.type === 'movie_upload_error') {
+        if (data.retryable) retryMovieUpload(upload);
+        else if (data.error === 'video_already_exists') failMovieUpload(`Un film nommé ${upload.file.name} existe déjà.`);
+        else failMovieUpload(`Impossible d'envoyer ${upload.file.name}${data.error ? ` : ${data.error}` : '.'}`);
+        return;
+      }
+      if (data.type !== pending.ack) return;
+      clearMovieUploadRequest(upload);
+      if (data.type === 'movie_upload_complete_ack') {
+        movieUpload = null;
+        startNextMovieUpload();
+        return;
+      }
+      const offset = data.receivedBytes;
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > upload.file.size ||
+          (data.type === 'movie_upload_chunk_ack' && offset <= upload.offset)) {
+        failMovieUpload("La progression confirmée par Jacqueline est invalide.");
+        return;
+      }
+      if (offset > upload.offset) upload.retries = 0;
+      upload.offset = offset;
+      const percent = Math.floor((offset / upload.file.size) * 100);
+      setMovieUploadStatus(`Envoi de ${upload.file.name} : ${percent} %`);
+      sendNextMovieChunk(upload);
+    }
+
+    async function sendNextMovieChunk(upload) {
+      const { sequence, offset, file } = upload;
+      if (offset === file.size) {
+        sendMovieUploadRequest(upload, { type: 'movie_upload_complete' }, 'movie_upload_complete_ack');
+        return;
+      }
+      try {
+        const chunk = await file.slice(offset, offset + MOVIE_CHUNK_SIZE).arrayBuffer();
+        if (movieUpload !== upload || upload.sequence !== sequence) return;
+        sendMovieUploadRequest(upload, { type: 'movie_upload_chunk', offset, chunk }, 'movie_upload_chunk_ack');
+      } catch (error) {
+        if (movieUpload !== upload || upload.sequence !== sequence) return;
+        failMovieUpload(`Impossible de lire ${file.name} : ${error.message}`);
+      }
     }
 
     function deleteMovie(video) {
