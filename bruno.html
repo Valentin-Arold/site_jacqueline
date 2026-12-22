@@ -738,6 +738,7 @@
       <div class="settings-section">
         <h4 class="settings-section-title">📺 TV Salon (Titan OS)</h4>
         <p class="hint" id="philips-settings-status">Recherche de la TV…</p>
+        <p class="hint">La TV doit être allumée pour afficher le code PIN à 4 chiffres.</p>
         <button onclick="startPhilipsPairing()" class="btn btn-accent" style="width: 100%; margin-bottom: 8px;">🔑 Afficher le code PIN sur la TV</button>
         <div style="display: flex; gap: 8px;">
           <input type="text" id="philips-pin-input" class="peer-input" inputmode="numeric" placeholder="Code PIN affiché sur la TV">
@@ -2044,7 +2045,7 @@
       if (modal) modal.style.display = 'flex';
       const input = document.getElementById('philips-pin-input');
       if (input) setTimeout(() => { try { input.focus(); } catch (e) { } }, 60);
-      showToast(message || 'Code PIN affiché sur la TV. Saisissez-le dans ⚙️ TV Salon.', 5000);
+      showToast(message || 'Code PIN affiché sur la TV allumée. Saisissez-le dans ⚙️ TV Salon.', 5000);
     }
 
     function sendPhilipsRequest(action, extra = {}) {
