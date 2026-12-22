@@ -736,6 +736,16 @@
       </div>
 
       <div class="settings-section">
+        <h4 class="settings-section-title">📺 TV Salon (Titan OS)</h4>
+        <p class="hint" id="philips-settings-status">Recherche de la TV…</p>
+        <button onclick="startPhilipsPairing()" class="btn btn-accent" style="width: 100%; margin-bottom: 8px;">🔑 Afficher le code PIN sur la TV</button>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="philips-pin-input" class="peer-input" inputmode="numeric" placeholder="Code PIN affiché sur la TV">
+          <button onclick="sendPhilipsPin()" class="btn btn-accent">OK</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
         <h4 class="settings-section-title">📡 Capture IR via RM4</h4>
         <p class="hint">Le RM4 enregistre le signal IR de votre télécommande physique.</p>
         <select id="learn-key-select" class="select-input" style="margin-bottom: 10px;">
@@ -888,6 +898,11 @@
     <section id="tab-salon" class="tab-panel">
       <div class="card">
         <div class="card-title">🛋️ TV Salon</div>
+        <div id="philips-tv-status" class="hint" style="margin-bottom: 8px;">TV Titan OS : recherche…</div>
+        <div class="grid-2col" style="margin-bottom: 12px;">
+          <button onclick="sendPhilipsHdmi(1)" class="btn btn-accent">📺 HDMI 1</button>
+          <button onclick="sendPhilipsHdmi(2)" class="btn btn-accent">📺 HDMI 2</button>
+        </div>
         <div class="grid-3col" style="margin-bottom: 10px;">
           <button onclick="sendTvCmd('tv_power')" class="btn btn-power">🔴 Power</button>
           <button onclick="sendTvCmd('tv_input')" class="btn btn-warning">🔌 Source</button>
@@ -1266,6 +1281,7 @@
     let isMicMuted = false;
     let isRemoteSoundMuted = false;
     let isSplitMode = false;
+    let pendingPhilipsHdmi = null;
 
     let listRadio = [
       { name: "RTL", url: "http://icecast.rtl.fr/rtl-1-44-128" },
@@ -1465,6 +1481,7 @@
           retryTimer = null;
         }
         dataConn.send({ type: 'video', action: 'list' });
+        dataConn.send({ type: 'philips_tv', action: 'status' });
         resumeMovieUpload();
       });
 
@@ -1477,6 +1494,8 @@
             ? `Pas de code pour ${data.key}.`
             : (data.error === 'rm4_offline' ? 'RM4 hors ligne' : 'Échec IR');
           showToast(msg, 3500);
+        } else if (data.type === 'philips_status') {
+          handlePhilipsReply(data);
         } else if (data.type === 'server_info') {
           if (Array.isArray(data.videos)) renderVideoList(data.videos);
           if (Array.isArray(data.codes)) renderLearnedKeys(data.codes);
@@ -1998,6 +2017,125 @@
         showToast(`TV: ${cmd}`);
       } else {
         showToast("Non connecté.");
+      }
+    }
+
+    function updatePhilipsStatusText(tv) {
+      const salonEl = document.getElementById('philips-tv-status');
+      const settingsEl = document.getElementById('philips-settings-status');
+      let text = 'TV Titan OS : statut inconnu';
+      if (tv) {
+        if (tv.connected) {
+          text = `✅ ${tv.name || 'TV Titan OS'} (${tv.host}) enregistrée`;
+        } else if (tv.pairing) {
+          text = `🔑 Code PIN affiché sur la TV (${tv.host}) : saisissez-le ci-dessous`;
+        } else if (tv.found) {
+          text = `📺 ${tv.name || 'TV Titan OS'} trouvée (${tv.host}) — appairage nécessaire`;
+        } else {
+          text = `⚠️ TV Titan OS introuvable${tv.error ? ` : ${tv.error}` : ''}`;
+        }
+      }
+      if (salonEl) salonEl.textContent = text;
+      if (settingsEl) settingsEl.textContent = text;
+    }
+
+    function showPhilipsPinPrompt(message) {
+      const modal = document.getElementById('settings-modal');
+      if (modal) modal.style.display = 'flex';
+      const input = document.getElementById('philips-pin-input');
+      if (input) setTimeout(() => { try { input.focus(); } catch (e) { } }, 60);
+      showToast(message || 'Code PIN affiché sur la TV. Saisissez-le dans ⚙️ TV Salon.', 5000);
+    }
+
+    function sendPhilipsRequest(action, extra = {}) {
+      if (!dataConn || !dataConn.open) {
+        showToast("Non connecté.");
+        return false;
+      }
+      dataConn.send(Object.assign({ type: 'philips_tv', action }, extra));
+      return true;
+    }
+
+    function sendPhilipsHdmi(input) {
+      triggerHaptic(20);
+      pendingPhilipsHdmi = input;
+      if (!sendPhilipsRequest('hdmi', { input })) {
+        pendingPhilipsHdmi = null;
+        return;
+      }
+      showToast(`TV Salon : choix de HDMI ${input}…`, 4000);
+    }
+
+    function startPhilipsPairing() {
+      triggerHaptic();
+      if (sendPhilipsRequest('pair_start')) {
+        const statusEl = document.getElementById('philips-settings-status');
+        if (statusEl) statusEl.textContent = 'Demande de code PIN envoyée à la TV…';
+        showToast('Le code PIN va s’afficher sur la TV.', 4000);
+      }
+    }
+
+    function sendPhilipsPin() {
+      triggerHaptic();
+      const input = document.getElementById('philips-pin-input');
+      const pin = input ? input.value.trim() : '';
+      if (!/^\d{4,6}$/.test(pin)) {
+        showToast('Entrez le code PIN affiché sur la TV.');
+        return;
+      }
+      if (sendPhilipsRequest('pair_pin', { pin })) {
+        showToast('Vérification du code PIN…');
+      }
+    }
+
+    function handlePhilipsReply(data) {
+      const tv = data.tv || null;
+      if (tv) updatePhilipsStatusText(tv);
+
+      if (data.action === 'status') return;
+
+      if (data.action === 'pair_start') {
+        if (data.ok) {
+          updatePhilipsStatusText(Object.assign({}, tv || {}, { pairing: true }));
+          showPhilipsPinPrompt();
+        } else {
+          showToast(data.message || 'Impossible de demander le code PIN.', 4500);
+        }
+        return;
+      }
+
+      if (data.action === 'pair_pin') {
+        if (data.ok) {
+          showToast('TV enregistrée ✅', 3500);
+          const input = document.getElementById('philips-pin-input');
+          if (input) input.value = '';
+          if (pendingPhilipsHdmi) {
+            const inputHdmi = pendingPhilipsHdmi;
+            pendingPhilipsHdmi = null;
+            if (sendPhilipsRequest('hdmi', { input: inputHdmi })) {
+              showToast(`TV Salon : choix de HDMI ${inputHdmi}…`, 4000);
+            }
+          }
+        } else {
+          showToast(data.message || 'Code PIN refusé. Réessayez.', 4500);
+        }
+        return;
+      }
+
+      if (data.action === 'hdmi') {
+        if (data.ok) {
+          pendingPhilipsHdmi = null;
+          showToast(`HDMI ${data.input} sélectionné sur la TV ✅`, 3500);
+        } else if (data.error === 'pairing_required') {
+          if (!data.pairing) pendingPhilipsHdmi = null;
+          updatePhilipsStatusText(Object.assign({}, tv || {}, { pairing: Boolean(data.pairing) }));
+          showPhilipsPinPrompt(data.pairing
+            ? 'Code PIN affiché sur la TV. Saisissez-le pour continuer.'
+            : (data.message || 'TV non appairée : demandez le code PIN dans ⚙️ TV Salon.'));
+        } else {
+          pendingPhilipsHdmi = null;
+          showToast(data.message || 'Impossible de changer la source de la TV.', 4500);
+        }
       }
     }
 
