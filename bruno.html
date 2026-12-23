@@ -1477,7 +1477,7 @@
       }
 
       updateStatus('orange', 'Recherche...');
-      const conn = dataConn = peer.connect(`${peerTargetId}-video`, { reliable: true });
+      const conn = dataConn = peer.connect(peerTargetId, { reliable: true });
 
       conn.on('open', () => {
         if (conn !== dataConn) return;
