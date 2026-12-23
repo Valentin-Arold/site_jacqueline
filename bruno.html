@@ -1060,6 +1060,12 @@
         <div class="card-title">🎬 Vidéo sur le Réveil</div>
         <p class="hint">Lecture distante sur l'écran du réveil.</p>
 
+        <div class="card-title" style="font-size: 0.92em; margin: 2px 0 8px;">🔊 Sortie du son</div>
+        <div class="grid-row" style="margin-bottom: 12px;">
+          <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">📺 TV</button>
+          <button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">🔊 Haut-parleurs</button>
+        </div>
+
         <div id="media-title" class="media-meta">Aucune vidéo en cours</div>
         <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
           <div id="youtube-download-status" class="hint" style="flex: 1;"></div>
@@ -1283,6 +1289,7 @@
     let isRemoteSoundMuted = false;
     let isSplitMode = false;
     let pendingPhilipsHdmi = null;
+    let audioOutput = 'tv';
 
     let listRadio = [
       { name: "RTL", url: "http://icecast.rtl.fr/rtl-1-44-128" },
@@ -1500,6 +1507,8 @@
         } else if (data.type === 'server_info') {
           if (Array.isArray(data.videos)) renderVideoList(data.videos);
           if (Array.isArray(data.codes)) renderLearnedKeys(data.codes);
+        } else if (data.type === 'audio_output_state') {
+          renderAudioOutputState(data.output);
         } else if (data.type === 'video_state') {
           applyVideoState(data);
         } else if (data.type === 'youtube_download_progress') {
@@ -2380,6 +2389,20 @@
         return;
       }
       dataConn.send({ type: 'movie_delete', src: video.src });
+    }
+
+    function renderAudioOutputState(output) {
+      audioOutput = output === 'speakers' ? 'speakers' : 'tv';
+      const tvBtn = document.getElementById('audio-output-tv');
+      const speakersBtn = document.getElementById('audio-output-speakers');
+      if (tvBtn) tvBtn.classList.toggle('btn-accent', audioOutput === 'tv');
+      if (speakersBtn) speakersBtn.classList.toggle('btn-accent', audioOutput === 'speakers');
+    }
+
+    function sendAudioOutput(output) {
+      triggerHaptic(20);
+      sendVideoCmd('setAudioOutput', { output });
+      showToast(output === 'speakers' ? 'Son sur les haut-parleurs…' : 'Son sur la TV…', 2500);
     }
 
     function applyVideoState(state) {
