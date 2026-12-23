@@ -722,7 +722,7 @@
       <div class="settings-section">
         <h4 class="settings-section-title">📡 Target & Connexion</h4>
         <div style="display: flex; gap: 8px;">
-          <input type="text" id="peer-id-input" class="peer-input" placeholder="ID Cible" value="reveil-ubuntu-bbox">
+          <input type="text" id="peer-id-input" class="peer-input" placeholder="ID Cible" value="Jacqueline-59220">
           <button onclick="saveAndConnect()" class="btn btn-accent">OK</button>
         </div>
       </div>
@@ -1060,12 +1060,6 @@
         <div class="card-title">🎬 Vidéo sur le Réveil</div>
         <p class="hint">Lecture distante sur l'écran du réveil.</p>
 
-        <div class="card-title" style="font-size: 0.92em; margin: 2px 0 8px;">🔊 Sortie du son</div>
-        <div class="grid-row" style="margin-bottom: 12px;">
-          <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">📺 TV</button>
-          <button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">🔊 Haut-parleurs</button>
-        </div>
-
         <div id="media-title" class="media-meta">Aucune vidéo en cours</div>
         <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
           <div id="youtube-download-status" class="hint" style="flex: 1;"></div>
@@ -1093,6 +1087,11 @@
 
         <!-- 1. BOUTONS ET CONTRÔLES EN HAUT -->
         <div style="margin-top: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
+          <div class="card-title" style="font-size: 0.92em; margin-bottom: 8px;">🔊 Choix des hauts parleurs</div>
+          <div class="grid-row" style="margin-bottom: 10px;">
+            <button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">🔊 Hauts parleurs</button>
+            <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">📺 TV</button>
+          </div>
           <div class="grid-row" style="margin-bottom: 8px;">
             <button onclick="sendVideoCmd('mode', { mode: 'audio' })" class="btn" id="media-audio-mode">🔊 Audio</button>
             <button onclick="sendVideoCmd('mode', { mode: 'video' })" class="btn btn-accent" id="media-video-mode">🎬 Vidéo</button>
@@ -1265,7 +1264,7 @@
   <div id="toast-notification" class="notification-toast"></div>
 
   <script>
-    let peerTargetId = "reveil-ubuntu-bbox";
+    let peerTargetId = "Jacqueline-59220";
     let apiKeyId = "your_api_key_here";
     let movieUpload = null;
     let movieUploadQueue = [];
@@ -1478,7 +1477,7 @@
       }
 
       updateStatus('orange', 'Recherche...');
-      const conn = dataConn = peer.connect(peerTargetId, { reliable: true });
+      const conn = dataConn = peer.connect(`${peerTargetId}-video`, { reliable: true });
 
       conn.on('open', () => {
         if (conn !== dataConn) return;
@@ -1489,6 +1488,7 @@
           retryTimer = null;
         }
         dataConn.send({ type: 'video', action: 'list' });
+        dataConn.send({ type: 'video', action: 'getAudioOutput' });
         dataConn.send({ type: 'philips_tv', action: 'status' });
         resumeMovieUpload();
       });
@@ -2587,6 +2587,7 @@
         document.getElementById('google-api-input').value = apiKey;
       }
       loadRadioList();
+      renderAudioOutputState(audioOutput);
       initPeerJS();
     });
   </script>
