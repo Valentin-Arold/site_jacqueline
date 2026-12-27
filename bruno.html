@@ -364,7 +364,12 @@
       width:var(--camera-width,clamp(144px,37vw,252px));
       max-width:var(--camera-limit,calc(100vw - 16px));
     }
-    #mini-camera[data-side] .grip {display:none}
+    #mini-camera[data-side] :is(.grip,.camera-frame) {display:none}
+    #mini-camera .camera-frame {
+      position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;aspect-ratio:16/9;
+      overflow:hidden;pointer-events:none;background:#0d1626;
+    }
+    #mini-camera video {object-fit:contain}
     .grip {position:absolute;width:34px;height:34px;cursor:nwse-resize}
     .grip::before {
       content:"";position:absolute;inset:7px auto auto 7px;width:11px;height:11px;
@@ -789,7 +794,7 @@
   </main>
 
   <button id="mini-camera" class="mini-feed" hidden aria-label="Ranger la caméra sur le côté">
-    <video muted autoplay playsinline disablepictureinpicture aria-hidden="true"></video>
+    <span class="camera-frame"><video muted autoplay playsinline disablepictureinpicture aria-hidden="true"></video></span>
     <svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>
     <span class="grip" data-corner="nw" aria-hidden="true" title="Glisser pour redimensionner"></span>
     <span class="grip" data-corner="ne" aria-hidden="true" title="Glisser pour redimensionner"></span>
@@ -936,7 +941,6 @@
       updateJump();
       syncMiniCall();
       syncCameraView();
-      if (tabId === 'tab-camera') zoomCamera();
     }
 
     // Toast de notification
@@ -1361,6 +1365,7 @@
     }
 
     const cameraVideo = document.getElementById('imou-live');
+    const floatingVideo = document.querySelector('#mini-camera video');
     const cameraStatus = document.getElementById('imou-status');
     const soundButton = document.getElementById('imou-sound');
     const pinButton = document.getElementById('imou-pin');
@@ -1389,6 +1394,7 @@
     cameraStop.onclick = () => stopCamera('Direct arrêté');
     let cameraCall = null;
     let pinned = false;
+    // Décalages en fractions du cadre, indépendants de la taille des deux vues.
     let panX = 0, panY = 0, panStart;
 
     function syncCameraView() {
@@ -1454,11 +1460,12 @@
 
     function zoomCamera() {
       const scale = Number(zoomControl.value);
-      const maxX = cameraView.clientWidth * (scale - 1) / 2;
-      const maxY = cameraView.clientHeight * (scale - 1) / 2;
-      panX = Math.max(-maxX, Math.min(maxX, panX));
-      panY = Math.max(-maxY, Math.min(maxY, panY));
-      cameraVideo.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+      const limit = (scale - 1) / 2;
+      panX = Math.max(-limit, Math.min(limit, panX));
+      panY = Math.max(-limit, Math.min(limit, panY));
+      const transform = `translate(${panX * 100}%, ${panY * 100}%) scale(${scale})`;
+      cameraVideo.style.transform = transform;
+      floatingVideo.style.transform = transform;
       cameraView.classList.toggle('zoomed', scale > 1);
       document.getElementById('imou-factor').textContent = scale.toLocaleString('fr') + '×';
     }
@@ -1471,18 +1478,20 @@
     function startGesture() {
       const [a, b] = cameraTouches.values();
       if (!a) { panStart = null; return; }
+      const rect = cameraView.getBoundingClientRect();
+      const offsetX = panX * rect.width;
+      const offsetY = panY * rect.height;
       if (!b) {
-        panStart = { x: a.x - panX, y: a.y - panY };
+        panStart = { x: a.x - offsetX, y: a.y - offsetY };
         return;
       }
-      const rect = cameraView.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       panStart = {
         distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
         scale: Number(zoomControl.value), cx, cy,
-        x: (a.x + b.x) / 2 - cx - panX,
-        y: (a.y + b.y) / 2 - cy - panY
+        x: (a.x + b.x) / 2 - cx - offsetX,
+        y: (a.y + b.y) / 2 - cy - offsetY
       };
     }
     cameraView.onpointerdown = event => {
@@ -1495,15 +1504,17 @@
       if (!cameraTouches.has(event.pointerId)) return;
       cameraTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const [a, b] = cameraTouches.values();
+      const { width, height } = cameraView.getBoundingClientRect();
+      if (!width || !height) return;
       if (b) {
         const distance = Math.hypot(a.x - b.x, a.y - b.y);
         zoomControl.value = panStart.scale * distance / panStart.distance;
         const ratio = Number(zoomControl.value) / panStart.scale;
-        panX = (a.x + b.x) / 2 - panStart.cx - panStart.x * ratio;
-        panY = (a.y + b.y) / 2 - panStart.cy - panStart.y * ratio;
+        panX = ((a.x + b.x) / 2 - panStart.cx - panStart.x * ratio) / width;
+        panY = ((a.y + b.y) / 2 - panStart.cy - panStart.y * ratio) / height;
       } else {
-        panX = a.x - panStart.x;
-        panY = a.y - panStart.y;
+        panX = (a.x - panStart.x) / width;
+        panY = (a.y - panStart.y) / height;
       }
       zoomCamera();
     };
@@ -1511,7 +1522,6 @@
       cameraTouches.delete(event.pointerId);
       startGesture();
     };
-    window.addEventListener('resize', zoomCamera);
 
     function attachMediaCallHandlers(mediaCall) {
       activeMediaCall = mediaCall;
