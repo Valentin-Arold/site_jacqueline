@@ -8,7 +8,7 @@
   <title>Télécommande & Visio Bbox</title>
 
   <!-- Bibliothèque PeerJS -->
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js" crossorigin="anonymous" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu"></script>
 
   <style>
     :root {
@@ -720,9 +720,10 @@
       <h3 style="margin: 0; text-align: center;">⚙️ Configuration</h3>
 
       <div class="settings-section">
-        <h4 class="settings-section-title">📡 Target & Connexion</h4>
+        <h4 class="settings-section-title">📡 Connexion à l’horloge</h4>
+        <input type="password" id="pair-code" class="peer-input" autocomplete="off" placeholder="Code privé du téléphone" aria-label="Code privé du téléphone">
         <div style="display: flex; gap: 8px;">
-          <input type="text" id="peer-id-input" class="peer-input" placeholder="ID Cible" value="Jacqueline-59220">
+          <input type="text" id="peer-id-input" class="peer-input" placeholder="peer-id">
           <button onclick="saveAndConnect()" class="btn btn-accent">OK</button>
         </div>
       </div>
@@ -1070,7 +1071,7 @@
         <div style="margin-top: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
           <div class="card-title" style="font-size: 0.95em; margin-bottom: 8px;">📁 Films enregistrés</div>
           <input type="file" id="movie-upload-input" class="peer-input" multiple
-            accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v">
+            accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,video/x-matroska,.mkv">
           <div class="grid-row" style="margin-top: 8px;">
             <button onclick="uploadMovie()" class="btn btn-accent">⬆️ Envoyer le film</button>
             <button onclick="refreshMovieList()" class="btn">🔄 Actualiser</button>
@@ -1411,6 +1412,9 @@
         return;
       }
 
+      const code = document.getElementById('pair-code').value.trim();
+      if (!/^[\w-]{1,32}\.[\w-]{32}$/.test(code)) return showToast('Saisissez le code privé du téléphone.');
+      localStorage.setItem('phone:' + inputVal, code);
       if (inputVal !== peerTargetId && movieUpload) failMovieUpload("Destination modifiée : envoi arrêté.");
       peerTargetId = inputVal;
       localStorage.setItem('bbox_peer_target_id', peerTargetId);
@@ -1477,11 +1481,36 @@
       }
 
       updateStatus('orange', 'Recherche...');
+      const code = localStorage.getItem('phone:' + peerTargetId);
+      if (!window.isSecureContext || !crypto.subtle) return updateStatus('red', 'Ouvrez Bruno en HTTPS');
+      if (!code) return updateStatus('red', 'Code requis dans les réglages');
+      const [name, secret] = code.split('.');
+      let expected;
       const conn = dataConn = peer.connect(peerTargetId, { reliable: true });
 
-      conn.on('open', () => {
-        if (conn !== dataConn) return;
-        console.log("✅ Connecté au réveil");
+      const timer = setTimeout(() => { if (!conn.callToken) conn.close(); }, 18000);
+      conn.on('close', () => clearTimeout(timer));
+      async function authenticate(data) {
+        if (data.type === 'pair_denied') {
+          conn.denied = true;
+          return conn.close();
+        }
+        if (data.type === 'pair_challenge' && !expected) {
+          const nonce = crypto.randomUUID();
+          const encoder = new TextEncoder();
+          const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+          const sign = async role => {
+            const bytes = encoder.encode(JSON.stringify([role, peer.id, data.challenge, nonce]));
+            const mac = await crypto.subtle.sign('HMAC', key, bytes);
+            return btoa(String.fromCharCode(...new Uint8Array(mac)));
+          };
+          expected = await sign('clock');
+          conn.send({ type: 'pair_response', name, nonce, proof: await sign('phone') });
+          return;
+        }
+        if (data.type !== 'pair_ok' || !expected || data.proof !== expected || !data.token) return conn.close();
+        clearTimeout(timer);
+        conn.callToken = data.token;
         updateStatus('green', 'Connecté');
         if (retryTimer) {
           clearTimeout(retryTimer);
@@ -1491,10 +1520,11 @@
         dataConn.send({ type: 'video', action: 'getAudioOutput' });
         dataConn.send({ type: 'philips_tv', action: 'status' });
         resumeMovieUpload();
-      });
+      }
 
       conn.on('data', (data) => {
         if (conn !== dataConn || !data || typeof data !== 'object') return;
+        if (!conn.callToken) return authenticate(data).catch(() => conn.close());
         if (data.type === 'learn_status') {
           showToast(`IR : ${data.message || data.status}`, 4000);
         } else if (data.type === 'tv_status' && !data.ok) {
@@ -1541,6 +1571,7 @@
           clearMovieUploadRequest(movieUpload);
           setMovieUploadStatus(`Connexion interrompue : reprise de ${movieUpload.file.name} à la reconnexion…`);
         }
+        if (conn.denied) return updateStatus('red', 'Code refusé. Vérifiez les réglages.');
         updateStatus('red', 'Déconnecté');
         scheduleRetry(4000);
       });
@@ -1635,14 +1666,20 @@
       });
 
       mediaCall.on('close', () => {
-        if (activeMediaCall === mediaCall) {
-          activeMediaCall = null;
-        }
+        if (activeMediaCall !== mediaCall) return;
+        activeMediaCall = null;
+        localStream?.getTracks().forEach(track => track.stop());
+        localStream = null;
+        const button = document.getElementById('call-btn');
+        button.textContent = '📞 Lancer la Visio';
+        button.style.backgroundColor = '';
+        button.onclick = startCall;
         updateStatus('orange', 'Visio terminée');
       });
     }
 
     async function startCall() {
+      if (!dataConn?.callToken || !dataConn.open) return showToast('Associez le téléphone avant l’appel.');
       triggerHaptic(25);
       const callBtn = document.getElementById('call-btn');
 
@@ -1660,7 +1697,11 @@
         callBtn.style.backgroundColor = "#e67e22";
         callBtn.textContent = "🔄 Connexion visio...";
 
-        const mediaCall = peer.call(peerTargetId, localStream);
+        if (!dataConn?.callToken || !dataConn.open) {
+          localStream.getTracks().forEach(track => track.stop());
+          return showToast('Connexion interrompue.');
+        }
+        const mediaCall = peer.call(peerTargetId, localStream, { metadata: { token: dataConn.callToken } });
         attachMediaCallHandlers(mediaCall);
 
       } catch (err) {
@@ -1670,7 +1711,7 @@
     }
 
     async function restartCallWithCamera(nextFacingMode) {
-      if (!peer || !peer.open) {
+      if (!peer || !peer.open || !dataConn?.callToken || !dataConn.open) {
         showToast("Connexion visio non disponible.");
         return;
       }
@@ -1696,7 +1737,11 @@
         }
 
         document.getElementById('local-video').srcObject = localStream;
-        const mediaCall = peer.call(peerTargetId, localStream);
+        if (!dataConn?.callToken || !dataConn.open) {
+          localStream.getTracks().forEach(track => track.stop());
+          return showToast('Connexion interrompue.');
+        }
+        const mediaCall = peer.call(peerTargetId, localStream, { metadata: { token: dataConn.callToken } });
         attachMediaCallHandlers(mediaCall);
         cameraFacingMode = nextFacingMode;
         document.getElementById('visio-camera-btn').textContent =
@@ -2012,7 +2057,7 @@
 
     function sendBboxCmd(cmd) {
       triggerHaptic();
-      if (dataConn && dataConn.open) {
+      if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'cmd', value: cmd });
         showToast(`Bbox: ${cmd}`);
       } else {
@@ -2022,7 +2067,7 @@
 
     function sendTvCmd(cmd) {
       triggerHaptic();
-      if (dataConn && dataConn.open) {
+      if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'tv_cmd', value: cmd });
         showToast(`TV: ${cmd}`);
       } else {
@@ -2058,7 +2103,7 @@
     }
 
     function sendPhilipsRequest(action, extra = {}) {
-      if (!dataConn || !dataConn.open) {
+      if (!dataConn?.callToken || !dataConn.open) {
         showToast("Non connecté.");
         return false;
       }
@@ -2156,6 +2201,16 @@
       return `${m}:${String(r).padStart(2, '0')}`;
     }
 
+    function formatDuration(seconds) {
+      const total = Math.max(0, Math.floor(seconds || 0));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
+    }
+
     function renderLearnedKeys(codes) {
       const el = document.getElementById('learned-keys');
       if (!el) return;
@@ -2178,7 +2233,10 @@
         const playButton = document.createElement('button');
         playButton.className = `btn${video.src === lastVideoSrc ? ' btn-accent' : ''}`;
         playButton.style.cssText = 'flex:1; justify-content:flex-start;';
-        playButton.textContent = `🎬 ${video.name}`;
+        const duration = Number(video.duration);
+        playButton.textContent = duration > 0
+          ? `🎬 ${video.name} · ${formatDuration(duration)}`
+          : `🎬 ${video.name}`;
         playButton.addEventListener('click', () => playRemoteVideo(video.src, video.name));
 
         const deleteButton = document.createElement('button');
@@ -2234,7 +2292,7 @@
 
     function uploadMovie() {
       const input = document.getElementById('movie-upload-input');
-      if (!dataConn || !dataConn.open) {
+      if (!dataConn?.callToken || !dataConn.open) {
         showToast("Non connecté.");
         return;
       }
@@ -2292,7 +2350,7 @@
 
     function retryMovieUpload(upload) {
       clearMovieUploadRequest(upload);
-      if (!dataConn?.open) {
+      if (!dataConn?.callToken || !dataConn.open) {
         setMovieUploadStatus(`Connexion interrompue : reprise de ${upload.file.name} à la reconnexion…`);
         return;
       }
@@ -2306,10 +2364,12 @@
     }
 
     function sendMovieUploadRequest(upload, message, ack) {
-      if (!dataConn?.open) return retryMovieUpload(upload);
+      if (!dataConn?.callToken || !dataConn.open) return retryMovieUpload(upload);
       const requestId = ++upload.sequence;
       upload.pending = { requestId, ack };
-      upload.timer = setTimeout(() => retryMovieUpload(upload), MOVIE_ACK_TIMEOUT);
+      const finishing = message.type === 'movie_upload_complete';
+      if (finishing) setMovieUploadStatus('Vérification du film sur le disque…');
+      upload.timer = setTimeout(() => retryMovieUpload(upload), finishing ? 900000 : MOVIE_ACK_TIMEOUT);
       try {
         dataConn.send({ ...message, uploadId: upload.uploadId, requestId });
       } catch (error) {
@@ -2322,7 +2382,7 @@
       const upload = movieUpload;
       if (!upload || upload.paused) return;
       clearMovieUploadRequest(upload);
-      if (!dataConn?.open) return retryMovieUpload(upload);
+      if (!dataConn?.callToken || !dataConn.open) return retryMovieUpload(upload);
       setMovieUploadStatus(`Synchronisation de ${upload.file.name} (${movieUploadQueue.length} restant(s))…`);
       sendMovieUploadRequest(upload, {
         type: 'movie_upload_start',
@@ -2366,6 +2426,16 @@
       sendNextMovieChunk(upload);
     }
 
+    // Le relais WebSocket utilise JSON, qui transforme un ArrayBuffer en {}.
+    function movieChunkToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary);
+    }
+
     async function sendNextMovieChunk(upload) {
       const { sequence, offset, file } = upload;
       if (offset === file.size) {
@@ -2374,8 +2444,9 @@
       }
       try {
         const chunk = await file.slice(offset, offset + MOVIE_CHUNK_SIZE).arrayBuffer();
+        const digest = movieChunkToBase64(await crypto.subtle.digest('SHA-256', chunk));
         if (movieUpload !== upload || upload.sequence !== sequence) return;
-        sendMovieUploadRequest(upload, { type: 'movie_upload_chunk', offset, chunk }, 'movie_upload_chunk_ack');
+        sendMovieUploadRequest(upload, { type: 'movie_upload_chunk', offset, digest, chunk: movieChunkToBase64(chunk), chunkEncoding: 'base64' }, 'movie_upload_chunk_ack');
       } catch (error) {
         if (movieUpload !== upload || upload.sequence !== sequence) return;
         failMovieUpload(`Impossible de lire ${file.name} : ${error.message}`);
@@ -2384,7 +2455,7 @@
 
     function deleteMovie(video) {
       if (!window.confirm(`Supprimer « ${video.name} » ?`)) return;
-      if (!dataConn || !dataConn.open) {
+      if (!dataConn?.callToken || !dataConn.open) {
         showToast("Non connecté.");
         return;
       }
@@ -2447,7 +2518,7 @@
 
     function sendVideoCmd(action, extra = {}) {
       triggerHaptic();
-      if (!dataConn || !dataConn.open) {
+      if (!dataConn?.callToken || !dataConn.open) {
         showToast("Non connecté.");
         return;
       }
@@ -2471,7 +2542,7 @@
         return;
       }
       const targetTime = (Number(value) / 1000) * lastDuration;
-      if (dataConn && dataConn.open) {
+      if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'video', action: 'seek', time: targetTime });
       }
       seekReleaseTimer = setTimeout(() => { isUserSeeking = false; }, 800);
@@ -2493,7 +2564,7 @@
       const select = document.getElementById('learn-key-select');
       const keyName = select.value;
 
-      if (dataConn && dataConn.open) {
+      if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'learn_key', key: keyName });
         showToast(`Pointez la télécommande vers le RM4 : ${keyName}`, 5000);
       } else {
@@ -2506,7 +2577,7 @@
       const input = document.getElementById('pairing-input');
       const textVal = input.value.trim();
 
-      if (dataConn && dataConn.open) {
+      if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'cmd', value: 'send_pairing', payload: textVal });
         showToast("Pairing envoyé");
         input.value = '';
@@ -2518,7 +2589,7 @@
 
     function changeBboxChannel(channel) {
       triggerHaptic();
-      if (dataConn && dataConn.open) {
+      if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'channel', value: channel.toString() });
         showToast(`Chaîne Bbox : ${channel}`);
       } else {
@@ -2580,12 +2651,16 @@
       const apiKey = localStorage.getItem('bbox_google_api_key');
       if (savedId) {
         peerTargetId = savedId;
-        document.getElementById('peer-id-input').value = savedId;
+        if (savedId !== "Jacqueline-59220") {
+          document.getElementById('peer-id-input').value = savedId;
+        }
       }
       if (apiKey) {
         apiKeyId = apiKey;
         document.getElementById('google-api-input').value = apiKey;
       }
+      document.getElementById('peer-id-input').value = peerTargetId;
+      document.getElementById('pair-code').value = localStorage.getItem('phone:' + peerTargetId) || '';
       loadRadioList();
       renderAudioOutputState(audioOutput);
       initPeerJS();
