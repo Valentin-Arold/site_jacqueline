@@ -836,6 +836,9 @@
             <label><input type="checkbox" id="rem-display" checked> Texte</label>
           </div>
         </fieldset>
+        <label id="rem-duration-label">Durée d’affichage du texte (secondes)
+          <input id="rem-duration" type="number" min="1" max="86400" step="1" value="30" required>
+        </label>
         <div class="rem-pair">
           <div><label for="rem-count">Relances</label><input id="rem-count" type="number" min="0" value="0" required></div>
           <div><label for="rem-gap">Intervalle (min)</label><input id="rem-gap" type="number" min="1" value="5" required></div>
@@ -1047,12 +1050,14 @@
           times:[el('time').value], start:el('date').value,
           days:mode === 'weekly' ? days.filter(d => d.checked).map(d => Number(d.value)) : week,
           limit:mode === 'once' ? 1 : Number(el('limit').value),
+          duration:Number(el('duration').value) || (el('display').checked ? 0 : 30),
           repeats:Number(el('count').value), interval:Number(el('gap').value),
           voice:el('voice').checked, beep:el('beep').checked, display:el('display').checked, enabled:el('enabled').checked };
       }
       function preview() {
         const mode = el('mode').value;
         document.querySelector('label[for=rem-date]').textContent = mode === 'once' ? 'Date' : 'À partir du';
+        el('duration-label').hidden = el('duration').disabled = !el('display').checked;
         el('days').hidden = mode !== 'weekly';
         el('cap').hidden = el('limit').disabled = mode === 'once';
         el('gap').disabled = Number(el('count').value) === 0;
@@ -1081,6 +1086,7 @@
           el('time').value = item.times[0];
           el('mode').value = item.days.length < 7 ? 'weekly' : item.limit === 1 ? 'once' : 'daily';
           el('limit').value = item.limit || '';
+          el('duration').value = item.duration ?? 30;
           el('count').value = item.repeats;
           el('gap').value = item.interval;
           for (const key of ['enabled','voice','beep','display']) el(key).checked = item[key];
@@ -1120,7 +1126,7 @@
           }
           line('div', item.upcoming ? format(item.upcoming) : item.enabled ? 'Terminé' : 'Désactivé', 'next');
           line('strong', item.text);
-          const signals = [item.beep && 'Bip', item.voice && 'Voix', item.display && 'Texte'].filter(Boolean);
+          const signals = [item.beep && 'Bip', item.voice && 'Voix', item.display && 'Texte ' + (item.duration ?? 30) + ' s'].filter(Boolean);
           const freq = item.days.length === 7 ? item.limit === 1 ? item.start.split('-').reverse().join('/') : 'Tous les jours'
             : week.filter(d => item.days.includes(d)).map(d => weekdays[d]).join(', ');
           line('p', [freq, item.times[0], item.limit && item.limit !== 1 && item.limit + ' dates',
@@ -1153,7 +1159,7 @@
           const note = document.createElement('div');
           note.textContent = data.text;
           el('alerts').append(note);
-          setTimeout(() => note.remove(), 30000);
+          setTimeout(() => note.remove(), (data.duration ?? 30) * 1000);
         }
         if (data.voice && window.speechSynthesis) {
           const speech = new SpeechSynthesisUtterance(data.text);
