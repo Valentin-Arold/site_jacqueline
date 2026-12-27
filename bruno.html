@@ -418,20 +418,35 @@
     #rem-list .next {color:#006958;font-size:15px;font-weight:650;margin-bottom:8px}
     #rem-list .row {flex-wrap:wrap;justify-content:start;gap:6px}
     #rem-list .btn {padding:8px 11px;font-size:14px;min-height:44px}
-    #rem-form textarea {width:100%;border:1px solid #d5dde7;background:#f8fafc;padding:12px;border-radius:12px;font:inherit;resize:vertical}
+    #rem-editor textarea,#rem-form textarea {width:100%;border:1px solid #d5dde7;background:#f8fafc;padding:12px;border-radius:12px;font:inherit;resize:vertical}
     .rem-pair {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
     #rem-form fieldset {border:none;margin:20px 0 0;padding:0;min-width:0}
     #rem-form legend {font-size:14px;font-weight:600}
     .rem-options {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
     .rem-options label,.rem-check {display:flex;align-items:center;gap:5px;margin:0;padding:10px;background:#edf1f6;border-radius:12px;cursor:pointer;min-height:44px}
     .rem-options label:has(:checked),.rem-check:has(:checked) {background:#d7f6ec;color:#005947}
-    #rem-form input[type=checkbox] {width:17px;min-height:17px;margin:0;accent-color:#077665}
+    #rem-editor input[type=checkbox],#rem-form input[type=checkbox] {width:17px;min-height:17px;margin:0;accent-color:#077665}
     #rem-preview {white-space:pre-line;background:#192539;color:white;border-radius:16px;padding:15px;margin:16px 0;font-size:15px}
     #rem-error {color:#a3223b}
     #rem-save {width:100%}
     #rem-alerts {position:fixed;top:15px;left:5%;right:5%;z-index:2147483647;pointer-events:none}
     #rem-alerts div {background:#152137;color:white;border:2px solid var(--mint);border-radius:16px;padding:20px;max-width:620px;margin:5px auto;overflow-wrap:anywhere;font-weight:bold}
     @media(max-width:740px){.bottom-nav {overflow-x:auto;justify-content:flex-start}.nav-tab {min-width:49px;flex:1 0 49px}}
+    #rem-board {grid-column:1/-1}
+    #rem-board .row,#rem-tools {flex-wrap:wrap}
+    #rem-tiles {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:12px}
+    #rem-tiles article {background:#edf1f6;border-radius:16px;overflow:hidden}
+    #rem-tiles button {width:100%;display:block;min-height:44px;font-size:14px;color:#42516a}
+    #rem-tiles .play-tile {min-height:98px;height:calc(100% - 44px);padding:14px;overflow-wrap:anywhere;font-size:17px}
+    #rem-tiles .play-tile:active {filter:brightness(.85)}
+    #rem-new {margin-top:12px}
+    #rem-dialog {width:min(94vw,480px);max-height:90dvh;color:var(--ink);margin:auto}
+    #rem-dialog::backdrop {background:#0b1939a8}
+    #rem-look {display:grid;grid-template-columns:1fr 76px;gap:12px}
+    #rem-color {padding:4px;height:48px}
+    #rem-submit {width:100%}
+    #rem-tools {margin-top:12px}
+    #rem-feedback {color:var(--danger-color)}
   </style>
 </head>
 
@@ -810,6 +825,35 @@
     </section>
 
     <section id="tab-reminders" class="tab-panel">
+      <div class="card" id="rem-board">
+        <div class="row"><h2>Mes annonces</h2><button class="btn btn-accent" id="rem-direct" disabled>Annonce en direct</button></div>
+        <p class="hint">Appuie sur un bouton pour lancer son annonce immédiatement.</p>
+        <div id="rem-tiles"></div>
+        <button class="btn" id="rem-new" disabled>＋ Créer un bouton</button>
+      </div>
+      <dialog class="card" id="rem-dialog" aria-labelledby="rem-heading">
+        <form id="rem-editor">
+          <div class="row"><h2 id="rem-heading"></h2><button type="button" class="btn" aria-label="Fermer" id="rem-close">×</button></div>
+          <div id="rem-look">
+            <label>Nom du bouton<input id="rem-label" placeholder="🍽 Déjeuner" maxlength="60" required></label>
+            <label>Couleur<input type="color" id="rem-color" value="#087565"></label>
+          </div>
+          <label for="rem-message">Message de l’annonce</label>
+          <textarea id="rem-message" rows="3" maxlength="500" required placeholder="Écris ton message…"></textarea>
+          <div class="rem-options">
+            <label><input id="rem-say" type="checkbox" checked> Voix</label>
+            <label><input id="rem-tone" type="checkbox"> Bip</label>
+            <label><input id="rem-show" type="checkbox" checked> Texte</label>
+          </div>
+          <label id="rem-seconds-box">Durée d’affichage (secondes)<input id="rem-seconds" type="number" min="1" max="86400" value="30" required></label>
+          <p id="rem-feedback" role="alert"></p>
+          <button class="btn btn-accent" id="rem-submit"></button>
+          <div class="row" id="rem-tools">
+            <button type="button" class="btn" id="rem-copy">Dupliquer</button>
+            <button type="button" class="btn btn-power" id="rem-remove">Supprimer</button>
+          </div>
+        </form>
+      </dialog>
       <div class="card">
         <div class="row"><h2>Mes rappels</h2><button class="btn btn-accent" id="rem-add" disabled>＋ Ajouter</button></div>
         <p id="rem-sync" class="hint" role="status">En attente de connexion</p>
@@ -1107,7 +1151,85 @@
         saving = send('save', item);
         el('save').disabled = !!saving;
       };
+      const dialog = el('dialog');
+      const editor = el('editor');
+      let buttonItem, directMode, boardRequest;
+      function durationVisibility() {
+        el('seconds-box').hidden = el('seconds').disabled = !el('show').checked;
+      }
+      function editButton(item, direct = false) {
+        editor.reset();
+        directMode = direct;
+        buttonItem = item;
+        el('feedback').textContent = '';
+        el('heading').textContent = direct ? 'Annonce en direct' : item?.id ? 'Modifier le bouton' : 'Nouveau bouton';
+        el('submit').textContent = direct ? '▶ Annoncer sans enregistrer' : 'Enregistrer le bouton';
+        el('look').hidden = el('label').disabled = direct;
+        el('tools').hidden = !item?.id;
+        if (item) {
+          el('label').value = item.label;
+          el('color').value = item.color;
+          el('message').value = item.text;
+          el('say').checked = item.voice;
+          el('tone').checked = item.beep;
+          el('show').checked = item.display;
+          el('seconds').value = item.duration;
+        }
+        durationVisibility();
+        dialog.showModal();
+        el(direct ? 'message' : 'label').focus();
+      }
+      el('show').onchange = durationVisibility;
+      el('direct').onclick = () => editButton(null, true);
+      el('new').onclick = () => editButton(null);
+      el('close').onclick = () => dialog.close();
+      el('copy').onclick = () => editButton({ ...buttonItem, id:undefined, version:undefined });
+      function submitBoard(action, item) {
+        boardRequest = send(action, item);
+        el('submit').disabled = el('remove').disabled = !!boardRequest;
+      }
+      el('remove').onclick = () => {
+        if (confirm('Supprimer le bouton « ' + buttonItem.label + ' » ?')) submitBoard('button_delete', buttonItem);
+      };
+      editor.onsubmit = event => {
+        event.preventDefault();
+        const item = { id:buttonItem?.id, version:buttonItem?.version,
+          label:el('label').value.trim(), color:el('color').value, text:el('message').value.trim(),
+          display:el('show').checked, voice:el('say').checked, beep:el('tone').checked,
+          duration:Number(el('seconds').value) || 30 };
+        if ((!directMode && !item.label) || !item.text || !(item.display || item.voice || item.beep)) {
+          el('feedback').textContent = 'Complète les champs et choisis au moins un signal.';
+          return;
+        }
+        submitBoard(directMode ? 'direct' : 'button_save', item);
+      };
+      function renderBoard(buttons) {
+        el('direct').disabled = el('new').disabled = false;
+        const tiles = el('tiles');
+        tiles.replaceChildren();
+        for (const item of buttons) {
+          const tile = document.createElement('article');
+          const play = document.createElement('button');
+          const edit = document.createElement('button');
+          play.className = 'play-tile';
+          play.style.backgroundColor = item.color;
+          const [red,green,blue] = item.color.slice(1).match(/../g).map(hex => {
+            const v = parseInt(hex,16) / 255;
+            return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+          play.style.color = red*.2126 + green*.7152 + blue*.0722 > .179 ? 'black' : 'white';
+          play.textContent = '▶ ' + item.label;
+          play.title = item.text;
+          play.onclick = () => send('button_run', { id:item.id, version:item.version });
+          edit.textContent = 'Modifier';
+          edit.setAttribute('aria-label', 'Modifier le bouton ' + item.label);
+          edit.onclick = () => editButton(item);
+          tile.append(play, edit);
+          tiles.append(tile);
+        }
+      }
       function render(data) {
+        renderBoard(data.buttons || []);
         today = data.today;
         zone = data.zone;
         el('add').disabled = false;
@@ -1139,6 +1261,7 @@
             btn.onclick = fn;
             actions.append(btn);
           }
+          button('▶ Lancer maintenant', () => send('run', { id: item.id, version: item.version }), 'btn-accent');
           button('Modifier', () => open(item));
           if (item.upcoming || !item.enabled) button(item.enabled ? 'Désactiver' : 'Activer', () => send('toggle', item));
           button('Dupliquer', () => open(item, true));
@@ -1177,6 +1300,17 @@
       }
       function receive(data) {
         if (data.type === 'reminder_fire') return fire(data);
+        if (boardRequest && data.requestId === boardRequest) {
+          boardRequest = null;
+          el('submit').disabled = el('remove').disabled = false;
+          if (data.type !== 'reminder_error') dialog.close();
+          else {
+            el('feedback').textContent = data.reason === 'conflict' ? 'Ce bouton a changé. Ferme et rouvre sa fiche.' : 'Action impossible. Vérifie la connexion et les champs.';
+            if (data.reason === 'conflict') send('list');
+            return;
+          }
+        }
+        if (data.type === 'reminder_started') return showToast('Annonce lancée');
         if (data.requestId && data.requestId === saving) {
           saving = null;
           el('save').disabled = false;
@@ -1208,6 +1342,11 @@
       }
       return { receive, disconnect() {
         saving = null;
+        boardRequest = null;
+        dialog.close();
+        el('submit').disabled = el('remove').disabled = false;
+        el('direct').disabled = el('new').disabled = true;
+        el('tiles').replaceChildren();
         el('add').disabled = true;
         el('save').disabled = false;
         el('list').replaceChildren();
