@@ -4,356 +4,168 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Télécommande & Visio Bbox</title>
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Bruno · Télécommande</title>
 
   <!-- Bibliothèque PeerJS -->
   <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js" crossorigin="anonymous" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu"></script>
 
   <style>
     :root {
-      --bg-color: #0f0f12;
-      --card-bg: rgba(255, 255, 255, 0.05);
-      --card-border: rgba(255, 255, 255, 0.1);
-      --accent-color: #3498db;
-      --accent-active: #2980b9;
-      --danger-color: #e74c3c;
-      --success-color: #2ecc71;
-      --text-main: #ffffff;
-      --text-sub: #a0a0ab;
-      --safe-bottom: env(safe-area-inset-bottom, 16px);
+      --ink:#192539; --muted:#627084; --line:#e1e6eb; --mint:#68e0c3;
+      --danger-color:#b52f44; --success-color:#00765f; --text-sub:var(--muted);
+      --accent-color:#077665; --rail:220px; --gap:24px;
+      font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      color:var(--ink); background:#f3f5f8;
     }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
+    * {box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+    body {margin:0 0 0 var(--rail); padding:0 clamp(22px,4vw,70px) 48px}
+    [hidden] {display:none!important}
+    button, summary {font:inherit; font-weight:600; color:inherit; cursor:pointer; touch-action:manipulation; user-select:none}
+    button {border:0; background:none; transition:transform .15s,filter .15s,background-color .15s}
+    button:active {transform:scale(.95)}
+    :focus-visible {outline:3px solid #309ef9;outline-offset:3px}
+    @media(hover:hover){button:hover {filter:brightness(.95);transform:translateY(-2px)}.dark button:hover,.nav-tab:hover {filter:brightness(1.16)}}
+    .ico {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    .app-header,.main-container {max-width:1180px;margin:auto}
+    .app-header,.row,.grid-row,.media-time,h2,.brand,.nav-tab,.status-badge,.btn,.transport,.sources,.yt-card {display:flex;align-items:center;gap:10px}
+    .app-header {padding:36px 0 28px}
+    h1,h2 {margin:0;letter-spacing:-.035em;line-height:1.2}
+    h1 {margin-right:auto;font-size:clamp(28px,3vw,40px)}
+    h2 {font-size:21px;margin-bottom:22px}
+    h2 .ico {color:var(--accent-color)}
+    .row h2 {margin:0}
+    .row,.media-time {justify-content:space-between}
+    .status-badge,.icon-btn {border:1px solid var(--line);border-radius:24px;background:white;font-size:14px;font-weight:600;padding:10px 15px}
+    .led-indicator {border-radius:50%;width:9px;height:9px;flex:none;background:var(--danger-color)}
+    .led-green {background:#08a582}.led-orange {background:#dd8505}
+    .icon-btn {width:46px;height:46px;display:grid;place-items:center;padding:0;flex:none}
+    .bottom-nav {position:fixed;inset:0 auto 0 0;width:var(--rail);background:#152137;color:#bcc8da;padding:36px 16px;overflow:auto;z-index:100}
+    .brand {color:white;font-size:27px;font-weight:750;letter-spacing:-1px;margin:0 12px 48px}
+    .brand b {display:grid;place-items:center;background:var(--mint);color:#152137;width:40px;height:40px;border-radius:14px}
+    .brand .ico {width:26px;height:26px}
+    .bottom-nav small {display:block;text-transform:uppercase;letter-spacing:1.4px;font-size:10px;font-weight:700;color:#93a5c1;margin:32px 16px 12px}
+    .nav-tab {width:100%;padding:15px 18px;gap:15px;border-radius:14px;margin-bottom:5px;text-align:left}
+    .nav-tab.active {color:var(--mint);background:#263e50}
+    .tab-panel {display:none}
+    .tab-panel.active {display:grid;gap:var(--gap);align-items:start;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}
+    .remote.active {grid-template-columns:minmax(320px, .9fr) minmax(0,1.12fr);align-items:stretch}
+    #tab-visio.active {grid-template-columns:100%}
+    .card {background:white;border:1px solid var(--line);border-radius:26px;padding:clamp(20px,2.4vw,34px);box-shadow:0 5px 16px #223a5610;min-width:0}
+    .dark {background:radial-gradient(ellipse at 60% 48%,#324863 0%,transparent 68%),#1c2b43;color:white;border:0;--muted:#bccadd;--line:#ffffff26;--accent-color:var(--mint)}
+    .grid-row .btn {flex:1}
+    .btn,.yt-play-btn {background:#edf1f6;min-height:48px;min-width:44px;border-radius:14px;padding:10px 14px;justify-content:center;line-height:1.25;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+    .dark .btn {background:#ffffff14;border:1px solid #ffffff19}
+    .btn.btn-accent,.yt-play-btn,.btn-call {background:#087565;color:white}
+    .dark .btn-accent {background:var(--mint);color:#13283a}
+    .btn.btn-power {color:#b42b42;background:#ffe8eb}
+    .btn-warning {color:#954908;background:#ffedd5}
+    .btn-call {width:100%}
+    .remote .dark {display:flex;flex-direction:column;gap:20px}
+    .remote .btn.power {border-radius:50%;background:#ff8991;color:#471b2b;width:48px}
+    .remote .grid-row .btn {padding:10px 4px;gap:6px}
+    .dial {width:min(100%,284px);aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);margin:auto;position:relative;background:linear-gradient(145deg,#425670,#243752);border-radius:50%;box-shadow:0 12px 22px #0e162a80,0 0 0 7px #12203780,inset 0 2px 2px #ffffff38}
+    .dial .btn {padding:0;border:none;background:none;border-radius:50%;min-height:0}
+    .dial .ico {width:32px;height:32px}
+    .dial .btn:is(:active,:hover) {background:#ffffff10}
+    .dial .up {grid-area:1/2}.dial .left {grid-area:2/1}.dial .right {grid-area:2/3}.dial .down {grid-area:3/2}
+    .left svg {transform:rotate(-90deg)}.right svg {transform:rotate(90deg)}.down svg {transform:rotate(180deg)}
+    .dial .btn.ok {grid-area:2/2;background:var(--mint);color:#152137;font-size:22px;box-shadow:0 0 0 7px #192c44,0 4px 18px #101e32}
+    .channels,.numbers,#radio-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .station {--c:#1d559f;background:#e6effe;color:var(--c);position:relative;min-height:108px;border-radius:18px;font-size:clamp(20px,2vw,30px);letter-spacing:-1px;font-weight:850;overflow:hidden;padding:18px 4px 4px}
+    .station:after {content:"";position:absolute;right:-28px;bottom:-38px;border:12px solid;width:72px;height:72px;border-radius:50%;opacity:.055}
+    .station small {position:absolute;left:12px;top:10px;font-size:12px;font-weight:650;letter-spacing:0}
+    .station:nth-child(2) {background:#ffe5e9;--c:#c72e4a}
+    .station:nth-child(3) {background:#e2f4ff;--c:#0074ac}
+    .station:nth-child(4) {background:#ffeddc;--c:#c64e08}
+    .station:nth-child(5) {background:#ebebfa;--c:#5148a0}
+    .station:nth-child(6) {background:#ffebf2;--c:#bb1858}
+    .station:nth-child(7n) {background:#dcf7ee;--c:#076952}
+    .numbers {margin-bottom:20px}.numbers .btn {min-height:75px;font-size:24px}.numbers .btn:last-child {grid-column:2}
+    .restart {background:none;margin:18px auto 0;color:var(--muted);font-size:14px}
+    label,.player p {display:block;font-weight:600;font-size:14px;margin:22px 0 8px}
+    input,select {min-width:0;width:100%;padding:12px;border:1px solid #d5dde7;background:#f8fafc;color:var(--ink);border-radius:12px;font:inherit;min-height:48px}
+    input[type=range] {cursor:pointer;padding:0;min-height:30px;accent-color:var(--mint);margin:0}
+    .row .btn {flex:none}
+    .hint,.media-time {font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+    .sources {position:sticky;top:6px;z-index:2;padding:5px;background:#eef2f6;border-radius:15px;gap:2px;margin-bottom:24px}
+    .sources button {transition:transform .15s;flex:1 auto;min-height:44px;padding:4px;font-size:14px;color:#51607a;border-radius:11px}
+    .sources [aria-pressed=true] {background:white;box-shadow:0 2px 6px #18394a1a;color:#006658}
+    #queue-count {font-size:12px}
+    details {margin-top:16px;border-top:1px solid var(--line)}
+    summary {display:flex;align-items:center;gap:8px;list-style:none;padding:14px 0;font-size:15px}
+    summary::-webkit-details-marker {display:none}
+    summary:after {content:"+";margin-left:auto;font-size:18px}
+    details[open] summary:after {content:"−"}
+    #transfer {background:#e1f7f0;color:#006957;border:0;border-radius:14px;padding:0 14px;margin-bottom:16px}
+    #transfer button {margin:10px 0 14px}
+    .library {scroll-margin-top:12px}
+    .library input {scroll-margin-top:74px}
+    .player {position:sticky;top:18px}
+    #media-title,#radio-title {font-size:20px;font-weight:650;overflow-wrap:anywhere;margin:12px 0}
+    .transport {gap:6px;margin-top:18px}.transport .btn {padding:8px 3px;flex:1;font-size:14px}.transport .btn-accent {flex:1.4}
+    #video-file-list,.yt-result-list,#movie-playlist-list {display:grid;gap:8px;margin-top:16px}
+    #video-file-list>div,#movie-playlist-list>div,.yt-card,.yt-result-item {min-width:0}
+    #video-file-list .btn,#movie-playlist-list .btn,.yt-card .btn {padding:8px;min-height:44px!important;min-width:44px;white-space:normal;text-align:left}
+    #video-file-list .btn:first-child,#movie-playlist-list .btn:first-child,.yt-info {min-width:0;overflow-wrap:anywhere;flex:1}
+    .yt-card {padding:8px;border-radius:14px}
+    #queues h2:not(:first-child) {margin-top:30px}
+    #movie-upload-status:not(:empty) {padding:14px;background:#eef2f6;border-radius:12px;margin:0 0 12px}
+    #radio-list {list-style:none;padding:0;margin:0}
+    #radio-list button {font-size:16px;letter-spacing:0;width:100%;padding:24px 6px 6px}
+    .settings-content {background:white;border-radius:22px;width:560px;max-width:100%;max-height:88dvh;overflow:auto;padding:20px}
+    .settings-section {padding:16px 0;border-bottom:1px solid var(--line)}
+    .settings-section-title {margin:0 0 12px}
+    #pair-code {margin-bottom:8px}
+    body:has(.settings-modal[style*="flex"]) {overflow:hidden}
+    @media(max-width:1100px){
+      :root {--rail:176px;--gap:16px}
+      body {padding-inline:20px}
+      .bottom-nav {padding-inline:10px}
+      .nav-tab {gap:10px;padding:14px}
+      .bottom-nav small {margin-left:10px;letter-spacing:1px}
+      .card {padding:18px}
     }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background-color: var(--bg-color);
-      color: var(--text-main);
-      margin: 0;
-      padding: 68px 12px calc(80px + var(--safe-bottom)) 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      user-select: none;
-      -webkit-user-select: none;
-      min-height: 100vh;
-      overflow-x: hidden;
+    @media(max-width:940px){
+      :root {--rail:0px}
+      body {padding:0 14px calc(96px + env(safe-area-inset-bottom))}
+      .bottom-nav {inset:auto 0 0;width:100%;padding:8px 6px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center}
+      .brand,.bottom-nav small {display:none}
+      .nav-tab {flex-direction:column;flex:1;max-width:110px;padding:7px 0;gap:4px;margin:0;font-size:12px}
+      .app-header {padding:18px 0}
     }
-
-    /* En-tête Fixe */
-    .app-header {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 56px;
-      padding: 0 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 100;
-      background: rgba(18, 18, 22, 0.85);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    @media(min-width:741px){.jump {display:none}}
+    @media(max-width:740px){
+      .tab-panel.active {grid-template-columns:100%}
+      .main-container,.app-header {max-width:540px}
+      .status-badge {font-size:12px;max-width:47%;line-height:1.15;padding:8px 10px}
+      h1 {font-size:24px}.app-header {gap:7px}
+      .card {padding:16px;border-radius:20px}
+      h2 {font-size:18px;margin-bottom:16px}
+      .remote .dark {gap:14px}
+      .remote .grid-row .btn {font-size:14px}
+      .remote .grid-row .ico {width:18px}
+      .dial {width:min(64vw,230px);margin:6px auto}
+      .station {min-height:76px;border-radius:14px}
+      .channels,.numbers,#radio-list {gap:8px}
+      .numbers .btn {min-height:52px}
+      .player,#tab-radio .dark {grid-row:1;position:static}
+      .player h2 {font-size:15px;color:var(--mint);margin-bottom:6px}
+      #media-title,#radio-title {font-size:16px;margin:6px 0}
+      .transport {margin-top:10px}
+      .player details {margin-top:10px}
+      .player summary {padding:10px 0 0}
+      .player details[open] summary {padding-bottom:10px}
+      .sources {margin-bottom:16px}
+      .sources button.jump {flex:none;min-height:44px;width:40px;min-width:40px;color:white}
+      .sources:has(.jump:not([hidden])) button {font-size:12px;padding:2px}
+      .sources button {font-size:13px;padding:3px}
+      #radio-list {grid-template-columns:1fr 1fr}
+      .yt-result-item {flex-wrap:wrap}
+      .yt-result-item img {display:none}
+      .btn {font-size:14px;padding-inline:10px}
     }
-
-    .status-badge {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(255, 255, 255, 0.06);
-      padding: 6px 12px;
-      border-radius: 20px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .led-indicator {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background-color: var(--danger-color);
-      box-shadow: 0 0 8px rgba(231, 76, 60, 0.8);
-      flex-shrink: 0;
-      transition: background-color 0.3s, box-shadow 0.3s;
-    }
-
-    .led-red {
-      background-color: var(--danger-color);
-      box-shadow: 0 0 8px rgba(231, 76, 60, 0.8);
-    }
-
-    .led-orange {
-      background-color: #f39c12;
-      box-shadow: 0 0 8px rgba(243, 156, 18, 0.8);
-    }
-
-    .led-green {
-      background-color: var(--success-color);
-      box-shadow: 0 0 8px rgba(46, 204, 113, 0.8);
-    }
-
-    .status-text {
-      font-size: 0.82em;
-      font-weight: 600;
-    }
-
-    .icon-btn {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 50%;
-      width: 40px;
-      height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.1em;
-      cursor: pointer;
-      transition: transform 0.15s, background-color 0.15s;
-    }
-
-    .icon-btn:active {
-      transform: scale(0.92);
-      background: rgba(255, 255, 255, 0.2);
-    }
-
-    /* Barre de navigation principale en bas (Thumb Zone) */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: calc(60px + var(--safe-bottom));
-      padding-bottom: var(--safe-bottom);
-      background: rgba(20, 20, 26, 0.92);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      display: flex;
-      justify-content: space-around;
-      align-items: center;
-      z-index: 100;
-    }
-
-    .nav-tab {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      flex: 1;
-      height: 100%;
-      background: none;
-      border: none;
-      color: var(--text-sub);
-      font-size: 0.72em;
-      font-weight: 600;
-      gap: 3px;
-      cursor: pointer;
-      transition: color 0.2s, transform 0.15s;
-    }
-
-    .nav-tab .tab-icon {
-      font-size: 1.35em;
-    }
-
-    .nav-tab.active {
-      color: var(--accent-color);
-    }
-
-    .nav-tab:active {
-      transform: scale(0.92);
-    }
-
-    /* Conteneur de Panneaux */
-    .main-container {
-      width: 100%;
-      max-width: 440px;
-    }
-
-    .tab-panel {
-      display: none;
-      flex-direction: column;
-      gap: 14px;
-      animation: fadeIn 0.2s ease-in-out;
-    }
-
-    .tab-panel.active {
-      display: flex;
-    }
-
-    @keyframes fadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(4px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    /* Cartes & Panneaux */
-    .card {
-      background: var(--card-bg);
-      border-radius: 20px;
-      border: 1px solid var(--card-border);
-      padding: 16px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .card-title {
-      font-size: 1em;
-      font-weight: 700;
-      margin: 0 0 14px 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: #fff;
-    }
-
-    /* Boutons et Grilles */
-    .btn {
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      min-height: 48px;
-      padding: 10px 14px;
-      border-radius: 14px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.95em;
-      transition: background-color 0.12s, transform 0.1s, border-color 0.12s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      user-select: none;
-    }
-
-    .btn:active {
-      background-color: rgba(255, 255, 255, 0.22);
-      transform: scale(0.95);
-      border-color: rgba(255, 255, 255, 0.2);
-    }
-
-    .btn-power {
-      background-color: rgba(231, 76, 60, 0.25);
-      border-color: rgba(231, 76, 60, 0.5);
-      color: #ff6b6b;
-    }
-
-    .btn-power:active {
-      background-color: rgba(231, 76, 60, 0.45);
-    }
-
-    .btn-accent {
-      background-color: rgba(52, 152, 219, 0.25);
-      border-color: rgba(52, 152, 219, 0.5);
-      color: #64b5f6;
-    }
-
-    .btn-accent:active {
-      background-color: rgba(52, 152, 219, 0.45);
-    }
-
-    .btn-warning {
-      background-color: rgba(211, 84, 0, 0.25);
-      border-color: rgba(211, 84, 0, 0.5);
-      color: #ff9f43;
-    }
-
-    .btn-call {
-      background-color: #27ae60;
-      width: 100%;
-      min-height: 52px;
-      font-size: 1.05em;
-    }
-
-    .grid-row {
-      display: flex;
-      gap: 10px;
-    }
-
-    .grid-row .btn {
-      flex: 1;
-    }
-
-    /* Cross Directionnelle (D-Pad Ergonomique) */
-    .dpad-wrapper {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      margin: 10px 0;
-    }
-
-    .dpad-cross {
-      display: grid;
-      grid-template-columns: repeat(3, 64px);
-      grid-template-rows: repeat(3, 64px);
-      gap: 6px;
-      background: rgba(0, 0, 0, 0.25);
-      padding: 10px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
-    }
-
-    .dpad-btn {
-      border-radius: 14px;
-      font-size: 1.2em;
-      min-height: unset;
-      padding: 0;
-    }
-
-    .btn-ok {
-      background-color: var(--accent-color);
-      color: #fff;
-      font-weight: 800;
-      border-radius: 50%;
-      font-size: 1em;
-      box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
-    }
-
-    /* Grilles Numériques & Chaînes */
-    .grid-3col {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-
-    .grid-2col {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
-
-    .channel-input-group {
-      display: flex;
-      gap: 8px;
-      margin-top: 6px;
-    }
-
-    .channel-input {
-      flex: 1;
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 12px;
-      color: #fff;
-      font-size: 1.1em;
-      text-align: center;
-      font-weight: bold;
-      outline: none;
-      padding: 8px;
-    }
-
-    /* Conteneur Vidéo & Visio Agrandie */
+    @media(prefers-reduced-motion:reduce){* {transition:none!important}}
     .video-container {
       position: relative;
       width: 100%;
@@ -444,6 +256,10 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
     }
 
+    @media(max-width:390px) {
+      .visio-toolbar {gap:4px;padding:6px}
+    }
+
     .visio-btn {
       background: rgba(255, 255, 255, 0.1);
       color: #fff;
@@ -475,127 +291,6 @@
       color: #64b5f6;
     }
 
-    /* Curseurs Tactiles Épais */
-    .range-input {
-      width: 100%;
-      height: 10px;
-      border-radius: 5px;
-      background: rgba(255, 255, 255, 0.15);
-      outline: none;
-      accent-color: var(--accent-color);
-      margin: 12px 0;
-    }
-
-    .range-input::-webkit-slider-thumb {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: var(--accent-color);
-      cursor: pointer;
-    }
-
-    /* Modale & Input */
-    .peer-input,
-    .select-input {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 12px;
-      color: #fff;
-      padding: 12px;
-      font-size: 0.95em;
-      outline: none;
-    }
-
-    /* YouTube Search & Results */
-    .yt-search-box {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .yt-result-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 12px;
-      max-height: 550px;
-      /* Augmenté pour afficher plein de résultats */
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-
-    .yt-card {
-      display: flex;
-      gap: 10px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 8px;
-      align-items: center;
-      transition: background-color 0.15s;
-    }
-
-    .yt-card:active {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .yt-thumb-wrapper {
-      position: relative;
-      width: 96px;
-      height: 58px;
-      flex-shrink: 0;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #000;
-    }
-
-    .yt-thumb {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .yt-duration-badge {
-      position: absolute;
-      bottom: 3px;
-      right: 4px;
-      background: rgba(0, 0, 0, 0.85);
-      color: #fff;
-      font-size: 0.65em;
-      font-weight: 700;
-      padding: 2px 4px;
-      border-radius: 4px;
-    }
-
-    .yt-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .yt-title {
-      font-size: 0.82em;
-      font-weight: 600;
-      color: #fff;
-      line-height: 1.25;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .yt-play-btn {
-      padding: 6px 12px;
-      min-height: 38px;
-      font-size: 0.82em;
-      border-radius: 10px;
-      flex-shrink: 0;
-    }
-
     .spinner {
       width: 18px;
       height: 18px;
@@ -623,37 +318,6 @@
       padding: 16px;
     }
 
-    .settings-content {
-      background: #1a1a20;
-      padding: 20px;
-      border-radius: 24px;
-      width: 100%;
-      max-width: 380px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      max-height: 85vh;
-      overflow-y: auto;
-    }
-
-    .settings-section {
-      background: rgba(255, 255, 255, 0.04);
-      padding: 12px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .settings-section-title {
-      font-size: 0.85em;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      color: var(--text-sub);
-      margin: 0 0 10px 0;
-      font-weight: 700;
-    }
-
-    /* Notifications Toast */
     .notification-toast {
       position: fixed;
       top: 66px;
@@ -680,42 +344,65 @@
       opacity: 1;
     }
 
-    .hint {
-      font-size: 0.78em;
-      color: var(--text-sub);
-      line-height: 1.35;
-      margin: 0 0 8px 0;
+    #mini-call {
+      position:fixed; z-index:150; width:clamp(144px,37vw,252px); aspect-ratio:16/10;
+      padding:0; overflow:hidden; background:#152137; color:var(--mint);
+      border:2px solid var(--mint); border-radius:17px; box-shadow:0 6px 24px #10203745;
+      touch-action:none; cursor:grab; transition:none; -webkit-touch-callout:none;
     }
-
-    .media-meta {
-      font-size: 0.9em;
-      color: var(--text-sub);
-      text-align: center;
-      min-height: 1.2em;
-    }
-
-    .media-time {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.8em;
-      color: var(--text-sub);
-    }
+    #mini-call:active {cursor:grabbing}
+    #mini-call:is(:hover,:active) {transform:none;filter:none}
+    #mini-call video {display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+    #mini-call .ico {display:none}
+    #mini-call[data-side] {width:44px;height:60px;cursor:pointer}
+    #mini-call[data-side] video {display:none}
+    #mini-call[data-side] .ico {display:block;margin:auto}
+    #mini-call[data-side="left"] {border-radius:0 16px 16px 0;border-left:0}
+    #mini-call[data-side="right"] {border-radius:16px 0 0 16px;border-right:0}
   </style>
 </head>
 
 <body>
 
-  <!-- En-tête Fixe -->
-  <header class="app-header">
-    <div class="status-badge">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-bbox" viewBox="0 0 24 24"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M6 14h6m5 0h1"/></symbol>
+    <symbol id="i-salon" viewBox="0 0 24 24"><path d="M5 11V7q0-3 3-3h8q3 0 3 3v4M3 16v-5q3-2 4 2h10q1-4 4-2v5q0 2-2 2H5q-2 0-2-2m3 2v2m12-2v2"/></symbol>
+    <symbol id="i-reveil" viewBox="0 0 24 24"><path d="M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0M3 6l3-3m12 0 3 3M12 9v4l3 2"/></symbol>
+    <symbol id="i-media" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2ZM10 9l5 3-5 3Z"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M3 9l15-7M3 9h18v11H3ZM7 13h4m-4 3h2m9-1a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+    <symbol id="i-visio" viewBox="0 0 24 24"><path d="M3 6h12v12H3ZM15 10l6-3v10l-6-3"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-7v-7h-4v7H3Z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5l-6 6 6 6m-6-6h12q6 0 6 7"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m6 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><path d="M3 4h18v14H3Zm5 17h8"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 6h17M3 12h10M3 18h8m5-4 5 3-5 3Z"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 11v3m5-8v13m5-16v18m5-14v10m4-7v4"/></symbol>
+  </svg>
+  <nav class="bottom-nav" aria-label="Navigation principale"><div class="brand"><b><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg></b>Bruno</div><small>Télécommandes</small><button class="nav-tab active" aria-controls="tab-bbox" aria-pressed="true" data-title="Ma Bbox" onclick="switchTab('tab-bbox', this)"><svg class="ico" aria-hidden="true"><use href="#i-bbox"/></svg>Bbox</button>
+<button class="nav-tab" aria-controls="tab-salon" aria-pressed="false" data-title="TV du salon" onclick="switchTab('tab-salon', this)"><svg class="ico" aria-hidden="true"><use href="#i-salon"/></svg>Salon</button>
+<!-- Réveil désactivé temporairement
+<button class="nav-tab" aria-controls="tab-reveil" aria-pressed="false" data-title="TV du réveil" onclick="switchTab('tab-reveil', this)"><svg class="ico" aria-hidden="true"><use href="#i-reveil"/></svg>Réveil</button>
+-->
+<small>Divertissement</small><button class="nav-tab" aria-controls="tab-media" aria-pressed="false" data-title="Médias" onclick="switchTab('tab-media', this)"><svg class="ico" aria-hidden="true"><use href="#i-media"/></svg>Médias</button>
+<button class="nav-tab" aria-controls="tab-radio" aria-pressed="false" data-title="Radio" onclick="switchTab('tab-radio', this)"><svg class="ico" aria-hidden="true"><use href="#i-radio"/></svg>Radio</button>
+<button class="nav-tab" aria-controls="tab-visio" aria-pressed="false" data-title="Appel vidéo" onclick="switchTab('tab-visio', this)"><svg class="ico" aria-hidden="true"><use href="#i-visio"/></svg>Visio</button>
+</nav>
+  <header class="app-header"><h1 id="page-title">Ma Bbox</h1>
+    <button class="status-badge" onclick="toggleSettings()" title="Paramètres de connexion">
       <div id="status-led" class="led-indicator led-red" title="État de connexion"></div>
       <span id="peer-status" class="status-text" style="color: var(--danger-color);">Déconnecté</span>
-    </div>
-    <button class="icon-btn" onclick="toggleSettings()" aria-label="Paramètres">⚙️</button>
+    </button>
+    <button class="icon-btn" onclick="toggleSettings()" aria-label="Paramètres"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </header>
 
   <!-- Modale des paramètres -->
-  <div id="settings-modal" class="settings-modal">
+  <div id="settings-modal" class="settings-modal" role="dialog" aria-modal="true" aria-label="Réglages">
     <div class="settings-content">
       <h3 style="margin: 0; text-align: center;">⚙️ Configuration</h3>
 
@@ -729,9 +416,9 @@
       </div>
 
       <div class="settings-section">
-        <h4 class="settings-section-title">�️ Google API Key</h4>
+        <h4 class="settings-section-title">Clé API Google</h4>
         <div style="display: flex; gap: 8px;">
-          <input type="text" id="google-api-input" class="peer-input" placeholder="API Key" value="">
+          <input type="password" id="google-api-input" class="peer-input" placeholder="API Key" value="">
           <button onclick="saveGoogleApiKey()" class="btn btn-accent">OK</button>
         </div>
       </div>
@@ -841,367 +528,179 @@
   <!-- Zone Contenu Principal -->
   <main class="main-container">
 
-    <!-- ONGLET 1: BBOX -->
-    <section id="tab-bbox" class="tab-panel active">
+<section id="tab-bbox" class="tab-panel active remote">
+      <div class="card dark">
+        <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendBboxCmd('power')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div>
+        <div class="grid-row"><button class="btn " onclick="sendBboxCmd('home')"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Accueil</button>
+          <button class="btn " onclick="sendBboxCmd('return')"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Retour</button></div>
+        <div class="dial"><button class="btn up" aria-label="Haut" onclick="sendBboxCmd('up')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn left" aria-label="Gauche" onclick="sendBboxCmd('left')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn right" aria-label="Droite" onclick="sendBboxCmd('right')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn down" aria-label="Bas" onclick="sendBboxCmd('down')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn ok" onclick="sendBboxCmd('ok')">OK</button></div>
+        <div class="grid-row"><button class="btn " onclick="sendBboxCmd('vol_down')">− Vol.</button>
+          <button class="btn " onclick="sendBboxCmd('mute')"><svg class="ico" aria-hidden="true"><use href="#i-mute"/></svg>Muet</button>
+          <button class="btn " onclick="sendBboxCmd('vol_up')">Vol. +</button></div>
+      </div>
       <div class="card">
-        <div class="grid-row">
-          <button onclick="sendBboxCmd('power')" class="btn btn-power">🔴 Power Bbox</button>
-        </div>
-        <div class="grid-2col" style="margin-bottom: 10px; margin-top: 10px;">
-          <button onclick="sendBboxCmd('home')" class="btn">🏠 Maison</button>
-          <button onclick="sendBboxCmd('return')" class="btn">🔙 Retour</button>
-        </div>
-
-        <!-- D-Pad ergonomique -->
-        <div class="dpad-wrapper">
-          <div class="dpad-cross">
-            <div></div>
-            <button onclick="sendBboxCmd('up')" class="btn dpad-btn">▲</button>
-            <div></div>
-            <button onclick="sendBboxCmd('left')" class="btn dpad-btn">◄</button>
-            <button onclick="sendBboxCmd('ok')" class="btn dpad-btn btn-ok">OK</button>
-            <button onclick="sendBboxCmd('right')" class="btn dpad-btn">►</button>
-            <div></div>
-            <button onclick="sendBboxCmd('down')" class="btn dpad-btn">▼</button>
-            <div></div>
-          </div>
-        </div>
-
-        <!-- Volume -->
-        <div class="grid-row" style="margin-bottom: 12px;">
-          <button onclick="sendBboxCmd('vol_down')" class="btn">🔈 Vol -</button>
-          <button onclick="sendBboxCmd('mute')" class="btn">🔇 Mute</button>
-          <button onclick="sendBboxCmd('vol_up')" class="btn">🔊 Vol +</button>
-        </div>
-
-        <!-- Chaînes rapides -->
-        <div class="grid-3col" style="margin-bottom: 12px;">
-          <button onclick="changeBboxChannel('1')" class="btn">TF1</button>
-          <button onclick="changeBboxChannel('2')" class="btn">FR 2</button>
-          <button onclick="changeBboxChannel('3')" class="btn">FR 3</button>
-          <button onclick="changeBboxChannel('5')" class="btn">Arte</button>
-          <button onclick="changeBboxChannel('6')" class="btn">M6</button>
-          <button onclick="changeBboxChannel('12')" class="btn">NRJ12</button>
-        </div>
-
-        <!-- Saisie Directe de Chaîne -->
-        <div class="channel-input-group">
-          <input type="number" id="custom-channel" class="channel-input" value="1" min="1" max="999" inputmode="numeric"
-            pattern="[0-9]*" onkeydown="if(event.key === 'Enter') sendCustomChannel()">
-          <button onclick="sendCustomChannel()" class="btn btn-accent">OK</button>
-        </div>
-
-        <button onclick="restartApp()" class="btn btn-warning" style="width: 100%; margin-top: 12px;">🔄 Redémarrer
-          l'App Bbox</button>
+        <h2><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> Chaînes rapides</h2>
+<div class="channels"><button class="station" onclick="changeBboxChannel('1')"><small>01</small>TF1</button>
+          <button class="station" onclick="changeBboxChannel('2')"><small>02</small>FR 2</button>
+          <button class="station" onclick="changeBboxChannel('3')"><small>03</small>FR 3</button>
+          <button class="station" onclick="changeBboxChannel('5')"><small>05</small>Arte</button>
+          <button class="station" onclick="changeBboxChannel('6')"><small>06</small>M6</button>
+          <button class="station" onclick="changeBboxChannel('12')"><small>12</small>NRJ12</button></div>
+        <label for="custom-channel">Autre chaîne</label>
+        <div class="row"><input type="number" id="custom-channel" required placeholder="N° de chaîne" min="1" max="999" inputmode="numeric" onkeydown="if(event.key === 'Enter') sendCustomChannel()">
+          <button onclick="sendCustomChannel()" class="btn btn-accent">Regarder</button></div>
+        <button onclick="restartApp()" class="btn restart"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Redémarrer l’application</button>
       </div>
     </section>
-
-    <!-- ONGLET 2: TV SALON -->
-    <section id="tab-salon" class="tab-panel">
+<section id="tab-salon" class="tab-panel remote">
+      <div class="card dark">
+        <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendTvCmd('tv_power')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div>
+        <div class="grid-row"><button class="btn " onclick="sendTvCmd('tv_input')">Source</button>
+          <button class="btn " onclick="sendTvCmd('tv_menu')">Menu</button>
+          <button class="btn " onclick="sendTvCmd('tv_return')"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Retour</button></div>
+        <div class="dial"><button class="btn up" aria-label="Haut" onclick="sendTvCmd('tv_up')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn left" aria-label="Gauche" onclick="sendTvCmd('tv_left')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn right" aria-label="Droite" onclick="sendTvCmd('tv_right')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn down" aria-label="Bas" onclick="sendTvCmd('tv_down')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn ok" onclick="sendTvCmd('tv_ok')">OK</button></div>
+        <div class="grid-row"><button class="btn " onclick="sendTvCmd('tv_vol_down')">− Vol.</button>
+          <button class="btn " onclick="sendTvCmd('tv_mute')"><svg class="ico" aria-hidden="true"><use href="#i-mute"/></svg>Muet</button>
+          <button class="btn " onclick="sendTvCmd('tv_vol_up')">Vol. +</button></div>
+      </div>
       <div class="card">
-        <div class="card-title">🛋️ TV Salon</div>
-        <div id="philips-tv-status" class="hint" style="margin-bottom: 8px;">TV Titan OS : recherche…</div>
-        <div class="grid-2col" style="margin-bottom: 12px;">
-          <button onclick="sendPhilipsHdmi(1)" class="btn btn-accent">📺 HDMI 1</button>
-          <button onclick="sendPhilipsHdmi(2)" class="btn btn-accent">📺 HDMI 2</button>
-        </div>
-        <div class="grid-3col" style="margin-bottom: 10px;">
-          <button onclick="sendTvCmd('tv_power')" class="btn btn-power">🔴 Power</button>
-          <button onclick="sendTvCmd('tv_input')" class="btn btn-warning">🔌 Source</button>
-          <button onclick="sendTvCmd('tv_menu')" class="btn">📋 Menu</button>
-        </div>
-        <div class="grid-row" style="margin-bottom: 10px;">
-          <button onclick="sendTvCmd('tv_return')" class="btn">🔙 Retour</button>
-        </div>
-
-        <!-- D-Pad ergonomique -->
-        <div class="dpad-wrapper">
-          <div class="dpad-cross">
-            <div></div>
-            <button onclick="sendTvCmd('tv_up')" class="btn dpad-btn">▲</button>
-            <div></div>
-            <button onclick="sendTvCmd('tv_left')" class="btn dpad-btn">◄</button>
-            <button onclick="sendTvCmd('tv_ok')" class="btn dpad-btn btn-ok">OK</button>
-            <button onclick="sendTvCmd('tv_right')" class="btn dpad-btn">►</button>
-            <div></div>
-            <button onclick="sendTvCmd('tv_down')" class="btn dpad-btn">▼</button>
-            <div></div>
-          </div>
-        </div>
-
-        <div class="grid-row" style="margin-bottom: 12px;">
-          <button onclick="sendTvCmd('tv_vol_down')" class="btn">🔈 Vol -</button>
-          <button onclick="sendTvCmd('tv_mute')" class="btn">🔇 Mute</button>
-          <button onclick="sendTvCmd('tv_vol_up')" class="btn">🔊 Vol +</button>
-        </div>
-
-        <!-- NumPad -->
-        <div class="grid-3col">
-          <button onclick="sendTvCmd('tv_1')" class="btn">1</button>
-          <button onclick="sendTvCmd('tv_2')" class="btn">2</button>
-          <button onclick="sendTvCmd('tv_3')" class="btn">3</button>
-          <button onclick="sendTvCmd('tv_4')" class="btn">4</button>
-          <button onclick="sendTvCmd('tv_5')" class="btn">5</button>
-          <button onclick="sendTvCmd('tv_6')" class="btn">6</button>
-          <button onclick="sendTvCmd('tv_7')" class="btn">7</button>
-          <button onclick="sendTvCmd('tv_8')" class="btn">8</button>
-          <button onclick="sendTvCmd('tv_9')" class="btn">9</button>
-          <div></div>
-          <button onclick="sendTvCmd('tv_0')" class="btn">0</button>
-          <div></div>
-        </div>
+        <h2><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> Pavé numérique</h2>
+<div class="numbers"><button class="btn " onclick="sendTvCmd('tv_1')">1</button>
+          <button class="btn " onclick="sendTvCmd('tv_2')">2</button>
+          <button class="btn " onclick="sendTvCmd('tv_3')">3</button>
+          <button class="btn " onclick="sendTvCmd('tv_4')">4</button>
+          <button class="btn " onclick="sendTvCmd('tv_5')">5</button>
+          <button class="btn " onclick="sendTvCmd('tv_6')">6</button>
+          <button class="btn " onclick="sendTvCmd('tv_7')">7</button>
+          <button class="btn " onclick="sendTvCmd('tv_8')">8</button>
+          <button class="btn " onclick="sendTvCmd('tv_9')">9</button>
+          <button class="btn " onclick="sendTvCmd('tv_0')">0</button></div><div class="grid-row"><button onclick="sendPhilipsHdmi(1)" class="btn">HDMI 1</button>
+          <button onclick="sendPhilipsHdmi(2)" class="btn">HDMI 2</button></div><p class="hint" id="philips-tv-status">TV Titan OS</p>
       </div>
     </section>
-
-    <!-- ONGLET 3: TV CHAMBRE -->
-    <!-- <section id="tab-chambre" class="tab-panel">
-      <div class="card">
-        <div class="card-title">🛏️ TV Chambre</div>
-        <div class="grid-3col" style="margin-bottom: 10px;">
-          <button onclick="sendTvCmd('tv_power_chambre')" class="btn btn-power">🔴 Power</button>
-          <button onclick="sendTvCmd('tv_input_chambre')" class="btn btn-warning">🔌 Source</button>
-          <button onclick="sendTvCmd('tv_menu_chambre')" class="btn">📋 Menu</button>
-        </div>
-        <div class="grid-row" style="margin-bottom: 10px;">
-          <button onclick="sendTvCmd('tv_return_chambre')" class="btn">🔙 Retour</button>
-        </div>
-
-        <div class="dpad-wrapper">
-          <div class="dpad-cross">
-            <div></div>
-            <button onclick="sendTvCmd('tv_up_chambre')" class="btn dpad-btn">▲</button>
-            <div></div>
-            <button onclick="sendTvCmd('tv_left_chambre')" class="btn dpad-btn">◄</button>
-            <button onclick="sendTvCmd('tv_ok_chambre')" class="btn dpad-btn btn-ok">OK</button>
-            <button onclick="sendTvCmd('tv_right_chambre')" class="btn dpad-btn">►</button>
-            <div></div>
-            <button onclick="sendTvCmd('tv_down_chambre')" class="btn dpad-btn">▼</button>
-            <div></div>
-          </div>
-        </div>
-
-        <div class="grid-row" style="margin-bottom: 12px;">
-          <button onclick="sendTvCmd('tv_vol_down_chambre')" class="btn">🔈 Vol -</button>
-          <button onclick="sendTvCmd('tv_mute_chambre')" class="btn">🔇 Mute</button>
-          <button onclick="sendTvCmd('tv_vol_up_chambre')" class="btn">🔊 Vol +</button>
-        </div>
-
-        <div class="grid-3col">
-          <button onclick="sendTvCmd('tv_1_chambre')" class="btn">1</button>
-          <button onclick="sendTvCmd('tv_2_chambre')" class="btn">2</button>
-          <button onclick="sendTvCmd('tv_3_chambre')" class="btn">3</button>
-          <button onclick="sendTvCmd('tv_4_chambre')" class="btn">4</button>
-          <button onclick="sendTvCmd('tv_5_chambre')" class="btn">5</button>
-          <button onclick="sendTvCmd('tv_6_chambre')" class="btn">6</button>
-          <button onclick="sendTvCmd('tv_7_chambre')" class="btn">7</button>
-          <button onclick="sendTvCmd('tv_8_chambre')" class="btn">8</button>
-          <button onclick="sendTvCmd('tv_9_chambre')" class="btn">9</button>
-          <div></div>
-          <button onclick="sendTvCmd('tv_0_chambre')" class="btn">0</button>
-          <div></div>
-        </div>
+<!-- Réveil désactivé temporairement
+<section id="tab-reveil" class="tab-panel remote">
+      <div class="card dark">
+        <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendTvCmd('tv_power_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div>
+        <div class="grid-row"><button class="btn " onclick="sendTvCmd('tv_input_reveil')">Source</button>
+          <button class="btn " onclick="sendTvCmd('tv_menu_reveil')">Menu</button>
+          <button class="btn " onclick="sendTvCmd('tv_return_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Retour</button></div>
+        <div class="dial"><button class="btn up" aria-label="Haut" onclick="sendTvCmd('tv_up_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn left" aria-label="Gauche" onclick="sendTvCmd('tv_left_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn right" aria-label="Droite" onclick="sendTvCmd('tv_right_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn down" aria-label="Bas" onclick="sendTvCmd('tv_down_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
+          <button class="btn ok" onclick="sendTvCmd('tv_ok_reveil')">OK</button></div>
+        <div class="grid-row"><button class="btn " onclick="sendTvCmd('tv_vol_down_reveil')">− Vol.</button>
+          <button class="btn " onclick="sendTvCmd('tv_mute_reveil')"><svg class="ico" aria-hidden="true"><use href="#i-mute"/></svg>Muet</button>
+          <button class="btn " onclick="sendTvCmd('tv_vol_up_reveil')">Vol. +</button></div>
       </div>
-    </section> -->
-
-    <!-- ONGLET 3: TV CHAMBRE -->
-    <section id="tab-reveil" class="tab-panel">
       <div class="card">
-        <div class="card-title">⏰ TV Réveil</div>
-        <div class="grid-3col" style="margin-bottom: 10px;">
-          <button onclick="sendTvCmd('tv_power_reveil')" class="btn btn-power">🔴 Power</button>
-          <button onclick="sendTvCmd('tv_input_reveil')" class="btn btn-warning">🔌 Source</button>
-          <button onclick="sendTvCmd('tv_menu_reveil')" class="btn">📋 Menu</button>
-        </div>
-        <div class="grid-row" style="margin-bottom: 10px;">
-          <button onclick="sendTvCmd('tv_return_reveil')" class="btn">🔙 Retour</button>
-        </div>
-
-        <!-- D-Pad ergonomique -->
-        <div class="dpad-wrapper">
-          <div class="dpad-cross">
-            <div></div>
-            <button onclick="sendTvCmd('tv_up_reveil')" class="btn dpad-btn">▲</button>
-            <div></div>
-            <button onclick="sendTvCmd('tv_left_reveil')" class="btn dpad-btn">◄</button>
-            <button onclick="sendTvCmd('tv_ok_reveil')" class="btn dpad-btn btn-ok">OK</button>
-            <button onclick="sendTvCmd('tv_right_reveil')" class="btn dpad-btn">►</button>
-            <div></div>
-            <button onclick="sendTvCmd('tv_down_reveil')" class="btn dpad-btn">▼</button>
-            <div></div>
-          </div>
-        </div>
-
-        <div class="grid-row" style="margin-bottom: 12px;">
-          <button onclick="sendTvCmd('tv_vol_down_reveil')" class="btn">🔈 Vol -</button>
-          <button onclick="sendTvCmd('tv_mute_reveil')" class="btn">🔇 Mute</button>
-          <button onclick="sendTvCmd('tv_vol_up_reveil')" class="btn">🔊 Vol +</button>
-        </div>
-
-        <!-- NumPad -->
-        <div class="grid-3col">
-          <button onclick="sendTvCmd('tv_1_reveil')" class="btn">1</button>
-          <button onclick="sendTvCmd('tv_2_reveil')" class="btn">2</button>
-          <button onclick="sendTvCmd('tv_3_reveil')" class="btn">3</button>
-          <button onclick="sendTvCmd('tv_4_reveil')" class="btn">4</button>
-          <button onclick="sendTvCmd('tv_5_reveil')" class="btn">5</button>
-          <button onclick="sendTvCmd('tv_6_reveil')" class="btn">6</button>
-          <button onclick="sendTvCmd('tv_7_reveil')" class="btn">7</button>
-          <button onclick="sendTvCmd('tv_8_reveil')" class="btn">8</button>
-          <button onclick="sendTvCmd('tv_9_reveil')" class="btn">9</button>
-          <div></div>
-          <button onclick="sendTvCmd('tv_0_reveil')" class="btn">0</button>
-          <div></div>
-        </div>
+        <h2><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> Pavé numérique</h2>
+<div class="numbers"><button class="btn " onclick="sendTvCmd('tv_1_reveil')">1</button>
+          <button class="btn " onclick="sendTvCmd('tv_2_reveil')">2</button>
+          <button class="btn " onclick="sendTvCmd('tv_3_reveil')">3</button>
+          <button class="btn " onclick="sendTvCmd('tv_4_reveil')">4</button>
+          <button class="btn " onclick="sendTvCmd('tv_5_reveil')">5</button>
+          <button class="btn " onclick="sendTvCmd('tv_6_reveil')">6</button>
+          <button class="btn " onclick="sendTvCmd('tv_7_reveil')">7</button>
+          <button class="btn " onclick="sendTvCmd('tv_8_reveil')">8</button>
+          <button class="btn " onclick="sendTvCmd('tv_9_reveil')">9</button>
+          <button class="btn " onclick="sendTvCmd('tv_0_reveil')">0</button></div>
       </div>
     </section>
-
-    <!-- ONGLET 4: MÉDIA / LECTURE RÉVEIL -->
+-->
     <section id="tab-media" class="tab-panel">
-      <div class="card">
-        <div class="card-title">🎬 Vidéo sur le Réveil</div>
-        <p class="hint">Lecture distante sur l'écran du réveil.</p>
-
-        <div id="media-title" class="media-meta">Aucune vidéo en cours</div>
-        <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
-          <div id="youtube-download-status" class="hint" style="flex: 1;"></div>
-          <button id="cancel-youtube-download-btn" onclick="cancelYoutubeDownload()" class="btn btn-power"
-            style="display: none; min-height: 34px; padding: 4px 8px;">Annuler</button>
+      <div class="card library">
+        <div class="sources" role="group" aria-label="Source du média">
+          <button aria-pressed="true" aria-controls="films">Films</button>
+          <button aria-pressed="false" aria-controls="youtube">YouTube</button>
+          <button aria-pressed="false" aria-controls="links">Lien</button>
+          <button aria-pressed="false" aria-controls="queues">À suivre <span id="queue-count">0</span></button>
+          <button class="btn btn-accent jump" aria-label="Retour au lecteur" onclick="window.scrollTo(0,0)"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
         </div>
-
-        <div style="margin-top: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
-          <div class="card-title" style="font-size: 0.95em; margin-bottom: 8px;">📁 Films enregistrés</div>
-          <input type="file" id="movie-upload-input" class="peer-input" multiple
-            accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,video/x-matroska,.mkv">
-          <div class="grid-row" style="margin-top: 8px;">
-            <button onclick="uploadMovie()" class="btn btn-accent">⬆️ Envoyer le film</button>
-            <button onclick="refreshMovieList()" class="btn">🔄 Actualiser</button>
-          </div>
-          <div id="movie-upload-status" class="hint" style="margin-top: 8px;"></div>
-          <div id="video-file-list" style="max-height: 270px; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 6px;"></div>
-          <div class="card-title" style="font-size: 0.95em; margin: 14px 0 8px;">📋 Playlist films</div>
-          <div class="grid-row" style="margin-bottom: 8px;">
-            <button onclick="sendVideoCmd('movieQueuePlay')" class="btn btn-accent">▶️ Lire la playlist</button>
-            <button onclick="sendVideoCmd('movieQueueClear')" class="btn btn-power">🗑️ Vider</button>
-          </div>
-          <div id="movie-playlist-list" class="yt-result-list" style="max-height: 250px; overflow-y: auto;"></div>
+        <div id="movie-upload-status" class="hint" role="status"></div>
+        <div id="films">
+          <div class="row"><h2>Mes films</h2><button class="btn" aria-label="Actualiser les films" onclick="refreshMovieList()"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+          <details id="transfer"><summary><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Envoyer des films au réveil</summary>
+            <input type="file" id="movie-upload-input" aria-label="Choisir les films" multiple accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,video/x-matroska,.mkv">
+            <button onclick="uploadMovie()" class="btn btn-accent">Envoyer ou reprendre</button>
+          </details>
+          <input type="search" id="movie-filter" placeholder="Rechercher un film…" aria-label="Rechercher dans les films" oninput="renderVideoList(knownVideos)">
+          <div id="video-file-list"><p class="hint">Connectez-vous au réveil pour afficher les films.</p></div>
         </div>
-
-        <!-- 1. BOUTONS ET CONTRÔLES EN HAUT -->
-        <div style="margin-top: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
-          <div class="card-title" style="font-size: 0.92em; margin-bottom: 8px;">🔊 Choix des hauts parleurs</div>
-          <div class="grid-row" style="margin-bottom: 10px;">
-            <button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">🔊 Hauts parleurs</button>
-            <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">📺 TV</button>
-          </div>
-          <div class="grid-row" style="margin-bottom: 8px;">
-            <button onclick="sendVideoCmd('mode', { mode: 'audio' })" class="btn" id="media-audio-mode">🔊 Audio</button>
-            <button onclick="sendVideoCmd('mode', { mode: 'video' })" class="btn btn-accent" id="media-video-mode">🎬 Vidéo</button>
-          </div>
-
-          <!-- Boutons de lecture / stop -->
-          <div class="grid-row" style="margin-bottom: 8px;">
-            <button onclick="sendVideoCmd('playpause')" class="btn btn-accent" id="media-play-btn">▶️ Lecture</button>
-            <button onclick="sendVideoCmd('stop')" class="btn btn-power">⏹ Stop</button>
-          </div>
-
-          <!-- Boutons d'avance / retour -->
-          <div class="grid-row" style="margin-bottom: 8px;">
-            <button onclick="sendVideoCmd('delta', { seconds: -10.0 })" class="btn">⏪ -10s</button>
-            <button onclick="sendVideoCmd('delta', { seconds: 10.0 })" class="btn">⏩ +10s</button>
-          </div>
-
-          <!-- Barre de progression -->
-          <input type="range" id="media-seek" class="range-input" min="0" max="1000" value="0"
-            onpointerdown="isUserSeeking = true;" onpointerup="onSeekInput(this.value)"
-            onchange="onSeekInput(this.value)">
-
-          <div class="media-time">
-            <span id="media-current">0:00</span>
-            <span id="media-duration">0:00</span>
-          </div>
-
-          <!-- Volume -->
-          <div style="margin-top: 12px;">
-            <div class="grid-row" style="margin-bottom: 6px;">
-              <button onclick="sendVideoCmd('mute')" class="btn" id="media-mute-btn">🔇 Mute</button>
-            </div>
-            <label class="hint" for="media-volume">Volume du réveil</label>
-            <input type="range" id="media-volume" class="range-input" min="0" max="100" value="100"
-              oninput="onVolumeInput(this.value)">
-          </div>
-
-          <!-- Envoi d'URL directe -->
-          <div style="display: flex; gap: 8px; margin-top: 12px;">
-            <input type="text" id="video-url" class="peer-input" placeholder="Lien vidéo URL direct...">
-            <button onclick="sendVideoCmd('sendUrl', { url: document.getElementById('video-url').value })"
-              class="btn btn-accent">Envoyer</button>
-          </div>
-
-          <div style="margin-top: 16px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 14px;">
-          <div class="card-title" style="font-size: 0.95em; margin-bottom: 8px;">🛒 Panier de Lecture</div>
-          
-          <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-            <input type="text" id="playlist-url-input" class="peer-input" placeholder="Lien YouTube ou Playlist...">
-            <button onclick="addUrlToPlaylist()" class="btn btn-accent">+</button>
-          </div>
-          
-          <div class="grid-row" style="margin-bottom: 12px;">
-            <button onclick="sendVideoCmd('playPlaylistNow')" class="btn" style="background-color: rgba(46, 204, 113, 0.25); border-color: rgba(46, 204, 113, 0.5); color: #2ecc71;">▶️ Lire tout de suite</button>
-            <button onclick="sendVideoCmd('clearPlaylist')" class="btn btn-power">🗑️ Vider</button>
-            <button onclick="sendVideoCmd('nextTrack')" class="btn" style="background-color: rgba(52, 152, 219, 0.25); border-color: rgba(52, 152, 219, 0.5); color: #3498db;">
-  ⏭️ Piste Suivante
-</button>
-          </div>
-
-          <div id="playlist-queue-container" class="yt-result-list" style="max-height: 250px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 12px;">
-             <div class="hint" style="text-align: center; margin-top: 10px;">Panier vide</div>
-          </div>
-        </div>
-
-        </div>
-
-        <!-- 2. RECHERCHE YOUTUBE ET RÉSULTATS TOUT EN BAS -->
-        <div style="margin-top: 14px;">
-          <div class="card-title" style="font-size: 0.92em; margin-bottom: 8px;">🔍 Recherche YouTube</div>
-          <div class="yt-search-box">
-            <input type="text" id="yt-search-input" class="peer-input" placeholder="Titre, artiste (ex: André Rieu)..."
-              onkeydown="if(event.key === 'Enter') searchYouTube()">
-            <button onclick="searchYouTube()" class="btn btn-accent" style="padding: 0 16px;">🔍</button>
-          </div>
-
-          <!-- Indicateur de chargement -->
-          <div id="yt-search-loader"
-            style="display: none; align-items: center; justify-content: center; gap: 8px; padding: 14px; color: var(--text-sub); font-size: 0.88em;">
-            <div class="spinner"></div> Recherche YouTube en cours...
-          </div>
-
-          <!-- Liste des résultats YouTube -->
+        <div id="youtube" hidden>
+          <h2>Rechercher sur YouTube</h2>
+          <div class="row"><input id="yt-search-input" type="search" aria-label="Recherche YouTube" placeholder="Titre, artiste…" onkeydown="if(event.key === 'Enter') searchYouTube()"><button class="btn btn-accent" onclick="searchYouTube()">Chercher</button></div>
+          <div id="yt-search-loader" style="display:none"><div class="spinner"></div> Recherche en cours…</div>
           <div id="yt-results-list" class="yt-result-list"></div>
         </div>
+        <div id="links" hidden>
+          <h2>Lire un lien</h2>
+          <label for="video-url">Vidéo directe ou YouTube</label>
+          <div class="row"><input type="url" id="video-url" placeholder="https://…"><button class="btn btn-accent" onclick="sendVideoCmd('sendUrl',{url:document.getElementById('video-url').value.trim()})">Lire</button></div>
+          <label for="playlist-url-input">Ajouter une vidéo ou une playlist YouTube à la file</label>
+          <div class="row"><input type="url" id="playlist-url-input" placeholder="https://…"><button class="btn btn-accent" onclick="addUrlToPlaylist()">Ajouter</button></div>
+        </div>
+        <div id="queues" hidden>
+          <h2>File de films</h2>
+          <div class="grid-row"><button class="btn btn-accent" onclick="sendVideoCmd('movieQueuePlay')">Lire les films</button>
+          <button class="btn btn-power" onclick="if(confirm('Vider la file de films ?')) sendVideoCmd('movieQueueClear')">Vider</button></div>
+          <div id="movie-playlist-list" class="hint">Ajoutez des films avec le bouton +.</div>
+          <h2>File YouTube</h2>
+          <div class="grid-row"><button class="btn btn-accent" onclick="sendVideoCmd('playPlaylistNow')">Lire</button>
+          <button class="btn" onclick="sendVideoCmd('nextTrack')">Suivant</button>
+          <button class="btn btn-power" onclick="if(confirm('Vider la file YouTube ?')) sendVideoCmd('clearPlaylist')">Vider</button></div>
+          <div id="playlist-queue-container" class="yt-result-list"><div class="hint">Ajoutez une vidéo depuis YouTube ou Lien.</div></div>
+        </div>
       </div>
+      <aside class="card dark player">
+        <h2><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg>Lecteur du réveil</h2>
+        <div id="media-title">Aucune lecture en cours</div>
+        <div class="row"><div id="youtube-download-status" class="hint"></div><button id="cancel-youtube-download-btn" onclick="cancelYoutubeDownload()" class="btn btn-power" style="display:none">Annuler</button></div>
+        <input type="range" id="media-seek" aria-label="Position de lecture" min="0" max="1000" value="0" onpointerdown="isUserSeeking=true" onpointercancel="isUserSeeking=false" onpointerup="isUserSeeking=false" onchange="onSeekInput(this.value)">
+        <div class="media-time"><span id="media-current">0:00</span><span id="media-duration">0:00</span></div>
+        <div class="transport">
+          <button onclick="sendVideoCmd('delta',{seconds:-10})" class="btn">−10 s</button>
+          <button onclick="sendVideoCmd('playpause')" class="btn btn-accent" id="media-play-btn">▶ Lire</button>
+          <button onclick="sendVideoCmd('delta',{seconds:10})" class="btn">+10 s</button>
+          <button onclick="sendVideoCmd('stop')" class="btn">Stop</button>
+        </div>
+        <details id="audio-settings"><summary>Volume, son et image</summary>
+          <div class="row"><button onclick="sendVideoCmd('mute')" class="btn" id="media-mute-btn">Muet</button><input type="range" id="media-volume" aria-label="Volume du réveil" min="0" max="100" value="100" oninput="onVolumeInput(this.value)"></div>
+          <p>Sortie audio</p>
+          <div class="grid-row"><button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">Enceintes</button>
+          <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">TV</button></div>
+          <p>Mode de lecture</p>
+          <div class="grid-row"><button onclick="sendVideoCmd('mode',{mode:'audio'})" class="btn" id="media-audio-mode">Audio seul</button>
+          <button onclick="sendVideoCmd('mode',{mode:'video'})" class="btn btn-accent" id="media-video-mode">Vidéo</button></div>
+        </details>
+      </aside>
+
     </section>
 
-    <!-- ONGLET 5: RADIO -->
     <section id="tab-radio" class="tab-panel">
-      <div class="card" style="padding: 12px;">
-        <div class="card-title">📻 Radio</div>
-        <ul id="radio-list" style="list-style: none; padding: 0; margin: 0;"></ul>
-
-        <div style="margin-top: 12px;">
-          <div class="grid-row" style="margin-bottom: 6px;">
-            <button onclick="sendVideoCmd('mute')" class="btn" id="media-mute-btn">🔇 Mute</button>
-          </div>
-          <label class="hint" for="media-volume">Volume du réveil</label>
-          <input type="range" id="media-volume" class="range-input" min="0" max="100" value="100"
-            oninput="onVolumeInput(this.value)">
-        </div>
+      <div class="card"><h2>Stations</h2><ul id="radio-list"></ul></div>
+      <div class="card dark"><h2><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg>Son du réveil</h2>
+        <div id="radio-title">Aucune lecture en cours</div>
+        <label for="radio-volume">Volume</label>
+        <input type="range" id="radio-volume" min="0" max="100" value="100" oninput="onVolumeInput(this.value)">
+        <div class="grid-row"><button onclick="sendVideoCmd('mute')" class="btn" id="radio-mute-btn">Muet</button>
+          <button class="btn btn-power" onclick="sendVideoCmd('stop')">Arrêter</button></div>
       </div>
     </section>
 
     <!-- ONGLET 6: VISIO -->
     <section id="tab-visio" class="tab-panel">
       <div class="card" style="padding: 12px;">
-        <div class="card-title">📹 Appel Visio</div>
+
 
         <!-- Conteneur Vidéo Agrandie (min-height 340px, adaptatif jusqu'à 65vh) -->
         <div id="visio-container" class="video-container pip-mode" style="margin-bottom: 12px;">
@@ -1229,40 +728,13 @@
 
   </main>
 
-  <!-- Navigation Basse Fixe -->
-  <nav class="bottom-nav">
-    <button class="nav-tab active" onclick="switchTab('tab-bbox', this)">
-      <span class="tab-icon">📺</span>
-      <span>Bbox</span>
-    </button>
-    <button class="nav-tab" onclick="switchTab('tab-salon', this)">
-      <span class="tab-icon">🛋️</span>
-      <span>Salon</span>
-    </button>
-    <!-- <button class="nav-tab" onclick="switchTab('tab-chambre', this)">
-      <span class="tab-icon">🛏️</span>
-      <span>Chambre</span>
-    </button> -->
-    <button class="nav-tab" onclick="switchTab('tab-reveil', this)">
-      <span class="tab-icon">⏰</span>
-      <span>Réveil</span>
-    </button>
-    <button class="nav-tab" onclick="switchTab('tab-media', this)">
-      <span class="tab-icon">🎬</span>
-      <span>Média</span>
-    </button>
-    <button class="nav-tab" onclick="switchTab('tab-radio', this)">
-      <span class="tab-icon">📻</span>
-      <span>Radio</span>
-    </button>
-    <button class="nav-tab" onclick="switchTab('tab-visio', this)">
-      <span class="tab-icon">📹</span>
-      <span>Visio</span>
-    </button>
-  </nav>
+  <button id="mini-call" hidden aria-label="Ranger la visio sur le côté">
+    <video muted autoplay playsinline disablepictureinpicture aria-hidden="true"></video>
+    <svg class="ico" aria-hidden="true"><use href="#i-visio"/></svg>
+  </button>
 
   <!-- Toast Notification -->
-  <div id="toast-notification" class="notification-toast"></div>
+  <div id="toast-notification" class="notification-toast" role="status"></div>
 
   <script>
     let peerTargetId = "Jacqueline-59220";
@@ -1315,30 +787,27 @@
     function addUrlToPlaylist() {
       const input = document.getElementById('playlist-url-input');
       if (input.value.trim() !== '') {
-          sendVideoCmd('addToPlaylist', { url: input.value.trim() });
-          input.value = '';
-          // Optionnel : Notification pour l'utilisateur
-          if(typeof showToast === 'function') showToast("Ajout au panier en cours...");
+          if (sendVideoCmd('addToPlaylist', { url: input.value.trim() })) input.value = '';
       }
     }
 
     function renderPlaylist(playlist, currentIndex) {
       const container = document.getElementById('playlist-queue-container');
       if (!playlist || playlist.length === 0) {
-          container.innerHTML = '<div class="hint" style="text-align: center; margin-top: 10px;">Panier vide</div>';
+          container.innerHTML = '<div class="hint" style="text-align: center; margin-top: 10px;">File YouTube vide</div>';
           return;
       }
-      
+
       let html = '';
       playlist.forEach((item, index) => {
           const isPlaying = index === currentIndex;
           const bg = isPlaying ? 'rgba(52, 152, 219, 0.2)' : 'rgba(255, 255, 255, 0.04)';
           const border = isPlaying ? '1px solid #3498db' : '1px solid rgba(255, 255, 255, 0.08)';
-          
+
           html += `
           <div class="yt-card" style="background: ${bg}; border: ${border};">
             <div class="yt-info">
-              <div class="yt-title" style="${isPlaying ? 'color: #3498db;' : ''}">${isPlaying ? '▶ ' : ''}${item.title}</div>
+              <div class="yt-title" style="${isPlaying ? 'color: #3498db;' : ''}">${isPlaying ? '▶ ' : ''}${escapeHtml(item.title)}</div>
             </div>
             <button onclick="sendVideoCmd('playPlaylistItem', { index: ${index} })" class="btn btn-accent" style="min-height: 32px; padding: 4px 8px; font-size: 0.8em;" title="Lire cette piste">▶️</button>
             <button onclick="sendVideoCmd('removeFromPlaylist', { index: ${index} })" class="btn btn-power" style="min-height: 32px; padding: 4px 8px; font-size: 0.8em;" title="Supprimer">❌</button>
@@ -1346,6 +815,41 @@
           `;
       });
       container.innerHTML = html;
+    }
+
+    const audioLayout = matchMedia('(min-width: 741px)');
+    function adjustPlayer() {
+      document.getElementById('audio-settings').open = audioLayout.matches;
+    }
+    audioLayout.addEventListener('change', adjustPlayer);
+    adjustPlayer();
+
+    const player = document.querySelector('.player');
+    const jump = document.querySelector('.jump');
+    function updateJump() {
+      jump.hidden = audioLayout.matches || player.getBoundingClientRect().bottom >= 0;
+    }
+    window.addEventListener('scroll', updateJump, { passive: true });
+    window.addEventListener('resize', updateJump);
+    updateJump();
+
+    const sources = document.querySelectorAll('.sources button[aria-controls]');
+    sources.forEach(button => button.addEventListener('click', () => {
+      const library = document.querySelector('.library');
+      if (library.getBoundingClientRect().top < 0) library.scrollIntoView();
+      for (const source of sources) {
+        source.setAttribute('aria-pressed', source === button);
+        document.getElementById(source.getAttribute('aria-controls')).hidden = source !== button;
+      }
+    }));
+
+    function updateQueueCount() {
+      document.getElementById('queue-count').textContent =
+        document.querySelectorAll('#movie-playlist-list > div, #playlist-queue-container .yt-card').length;
+    }
+    const queueObserver = new MutationObserver(updateQueueCount);
+    for (const id of ['movie-playlist-list', 'playlist-queue-container']) {
+      queueObserver.observe(document.getElementById(id), { childList: true });
     }
 
     // Gestion de la navigation par Onglets
@@ -1356,7 +860,12 @@
 
       const targetPanel = document.getElementById(tabId);
       if (targetPanel) targetPanel.classList.add('active');
-      if (btnEl) btnEl.classList.add('active');
+      btnEl.classList.add('active');
+      document.querySelectorAll('.nav-tab').forEach(button => button.setAttribute('aria-pressed', button === btnEl));
+      document.getElementById('page-title').textContent = btnEl.dataset.title;
+      window.scrollTo(0, 0);
+      updateJump();
+      syncMiniCall();
     }
 
     // Toast de notification
@@ -1368,6 +877,10 @@
         toast.classList.remove('show');
       }, duration);
     }
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && document.getElementById('settings-modal').style.display === 'flex') toggleSettings();
+    });
 
     function toggleSettings() {
       triggerHaptic(20);
@@ -1397,7 +910,7 @@
         statusEl.style.color = "var(--success-color)";
       } else if (state === 'orange') {
         ledEl.classList.add('led-orange');
-        statusEl.style.color = "#f39c12";
+        statusEl.style.color = "#945207";
       } else {
         ledEl.classList.add('led-red');
         statusEl.style.color = "var(--danger-color)";
@@ -1441,6 +954,7 @@
 
     function initPeerJS() {
       updateStatus('orange', 'Initialisation...');
+      if (typeof Peer === 'undefined') return updateStatus('red', 'Connexion indisponible');
       peer = new Peer();
 
       peer.on('open', (id) => {
@@ -1646,14 +1160,89 @@
       throw new Error('no_camera_available');
     }
 
+    const miniCall = document.getElementById('mini-call');
+    const miniVideo = miniCall.querySelector('video');
+    let miniPosition = null;
+    let drag = null;
+    let dragged = false;
+
+    function positionMiniCall() {
+      if (miniCall.hidden) return;
+      const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+      const bottom = nav.top > 0 ? nav.top : innerHeight;
+      const side = miniCall.dataset.side;
+      const width = miniCall.offsetWidth;
+      const height = miniCall.offsetHeight;
+      const x = side === 'left' ? 0 : side === 'right' ? innerWidth - width
+        : Math.max(8, Math.min(miniPosition?.x ?? innerWidth, innerWidth - width - 8));
+      const y = Math.max(8, Math.min(miniPosition?.y ?? 84, bottom - height - 8));
+      miniCall.style.left = x + 'px';
+      miniCall.style.top = y + 'px';
+    }
+
+    function syncMiniCall() {
+      const stream = document.getElementById('remote-video').srcObject;
+      const visible = !!stream && !document.getElementById('tab-visio').classList.contains('active');
+      miniCall.hidden = !visible;
+      if (!visible) {
+        drag = null;
+        miniVideo.srcObject = null;
+        miniPosition = null;
+        delete miniCall.dataset.side;
+        miniCall.setAttribute('aria-label', 'Ranger la visio sur le côté');
+        return;
+      }
+      // Le son reste sur la vidéo principale, même quand la vignette est rangée.
+      if (miniVideo.srcObject !== stream) miniVideo.srcObject = stream;
+      positionMiniCall();
+    }
+
+    miniCall.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      dragged = false;
+      if (miniCall.dataset.side) return;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
+        left: miniCall.offsetLeft, top: miniCall.offsetTop };
+      miniCall.setPointerCapture(event.pointerId);
+    });
+    miniCall.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!dragged && Math.hypot(dx, dy) < 6) return;
+      dragged = true;
+      miniPosition = { x: drag.left + dx, y: drag.top + dy };
+      positionMiniCall();
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      miniCall.addEventListener(type, event => {
+        if (drag?.id === event.pointerId) drag = null;
+      });
+    }
+    miniCall.addEventListener('click', event => {
+      if (dragged && event.detail) return;
+      if (miniCall.dataset.side) {
+        delete miniCall.dataset.side;
+        miniCall.setAttribute('aria-label', 'Ranger la visio sur le côté');
+      } else {
+        const rect = miniCall.getBoundingClientRect();
+        miniPosition = { x: rect.left, y: rect.top };
+        miniCall.dataset.side = rect.left + rect.width / 2 < innerWidth / 2 ? 'left' : 'right';
+        miniCall.setAttribute('aria-label', 'Afficher la mini-visio');
+      }
+      positionMiniCall();
+    });
+    window.addEventListener('resize', positionMiniCall);
+
     function attachMediaCallHandlers(mediaCall) {
       activeMediaCall = mediaCall;
 
       mediaCall.on('stream', (remoteStream) => {
-        console.log("Flux vidéo distant reçu !");
+        if (activeMediaCall !== mediaCall) return;
         const remoteVideo = document.getElementById('remote-video');
         remoteVideo.srcObject = remoteStream;
         remoteVideo.muted = isRemoteSoundMuted;
+        syncMiniCall();
 
         const callBtn = document.getElementById('call-btn');
         if (callBtn) {
@@ -1665,8 +1254,10 @@
         updateStatus('green', 'Visio en cours');
       });
 
-      mediaCall.on('close', () => {
+      const finishCall = () => {
         if (activeMediaCall !== mediaCall) return;
+        document.getElementById('remote-video').srcObject = null;
+        syncMiniCall();
         activeMediaCall = null;
         localStream?.getTracks().forEach(track => track.stop());
         localStream = null;
@@ -1675,7 +1266,9 @@
         button.style.backgroundColor = '';
         button.onclick = startCall;
         updateStatus('orange', 'Visio terminée');
-      });
+      };
+      mediaCall.on('close', finishCall);
+      mediaCall.on('error', finishCall);
     }
 
     async function startCall() {
@@ -1910,6 +1503,10 @@
       const queryInput = document.getElementById('yt-search-input');
       const query = queryInput ? queryInput.value.trim() : '';
 
+      if (!apiKeyId || apiKeyId === 'your_api_key_here') {
+        showToast('Ajoutez votre clé Google dans les réglages pour chercher sur YouTube.', 4500);
+        return;
+      }
       if (!query) {
         showToast("Saisissez un mot-clé pour chercher sur YouTube");
         return;
@@ -2014,6 +1611,12 @@
         item.appendChild(img);
         item.appendChild(titleWrapper);
         item.appendChild(btn);
+        const add = document.createElement('button');
+        add.className = 'btn';
+        add.textContent = '+';
+        add.setAttribute('aria-label', 'Ajouter à la file YouTube');
+        add.onclick = () => sendVideoCmd('addToPlaylist', { url: 'https://www.youtube.com/watch?v=' + video.id });
+        item.appendChild(add);
 
         container.appendChild(item);
       });
@@ -2051,7 +1654,7 @@
       }
 
       const ytUrl = `https://www.youtube.com/watch?v=${normalizedId}`;
-      sendVideoCmd('sendUrl', { url: ytUrl, title: title });
+      if (!sendVideoCmd('sendUrl', { url: ytUrl, title: title })) return;
       showToast(`Envoi : ${title}`);
     }
 
@@ -2059,7 +1662,7 @@
       triggerHaptic();
       if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'cmd', value: cmd });
-        showToast(`Bbox: ${cmd}`);
+
       } else {
         showToast("Non connecté.");
       }
@@ -2069,7 +1672,7 @@
       triggerHaptic();
       if (dataConn?.callToken && dataConn.open) {
         dataConn.send({ type: 'tv_cmd', value: cmd });
-        showToast(`TV: ${cmd}`);
+
       } else {
         showToast("Non connecté.");
       }
@@ -2195,6 +1798,7 @@
     }
 
     function formatTime(seconds) {
+      if (seconds >= 3600) return formatDuration(seconds);
       const s = Math.max(0, Math.floor(seconds || 0));
       const m = Math.floor(s / 60);
       const r = s % 60;
@@ -2226,18 +1830,27 @@
         return;
       }
       list.replaceChildren();
-      knownVideos.forEach((video) => {
+      const query = document.getElementById('movie-filter').value.trim().toLocaleLowerCase('fr');
+      const matches = knownVideos.filter(video => video.name.toLocaleLowerCase('fr').includes(query));
+      if (!matches.length) list.textContent = 'Aucun film ne correspond à la recherche.';
+      matches.forEach((video) => {
         const row = document.createElement('div');
         row.style.cssText = 'display:flex; gap:6px;';
 
-        const playButton = document.createElement('button');
-        playButton.className = `btn${video.src === lastVideoSrc ? ' btn-accent' : ''}`;
-        playButton.style.cssText = 'flex:1; justify-content:flex-start;';
+        const titleButton = document.createElement('button');
+        titleButton.className = `btn${video.src === lastVideoSrc ? ' btn-accent' : ''}`;
+        titleButton.style.justifyContent = 'flex-start';
         const duration = Number(video.duration);
-        playButton.textContent = duration > 0
-          ? `🎬 ${video.name} · ${formatDuration(duration)}`
-          : `🎬 ${video.name}`;
-        playButton.addEventListener('click', () => playRemoteVideo(video.src, video.name));
+        titleButton.textContent = duration > 0 ? `${video.name} · ${formatDuration(duration)}` : video.name;
+        const play = () => playRemoteVideo(video.src, video.name);
+        titleButton.addEventListener('click', play);
+
+        const playButton = document.createElement('button');
+        playButton.className = 'btn btn-accent';
+        playButton.textContent = '▶';
+        playButton.title = `Lire ${video.name}`;
+        playButton.setAttribute('aria-label', playButton.title);
+        playButton.addEventListener('click', play);
 
         const deleteButton = document.createElement('button');
         deleteButton.className = 'btn btn-power';
@@ -2248,10 +1861,11 @@
         const addButton = document.createElement('button');
         addButton.className = 'btn';
         addButton.textContent = '+';
+        addButton.title = 'Ajouter à la liste « À suivre »';
         addButton.setAttribute('aria-label', `Ajouter ${video.name} à la playlist`);
         addButton.addEventListener('click', () => sendVideoCmd('movieQueueAdd', { src: video.src, title: video.name }));
 
-        row.append(playButton, addButton, deleteButton);
+        row.append(titleButton, playButton, addButton, deleteButton);
         list.appendChild(row);
       });
     }
@@ -2273,11 +1887,12 @@
         const playButton = document.createElement('button');
         playButton.className = `btn${index === currentIndex ? ' btn-accent' : ''}`;
         playButton.style.cssText = 'flex:1; justify-content:flex-start;';
-        playButton.textContent = `🎬 ${movie.title}`;
+        playButton.textContent = `▶  ${movie.title}`;
         playButton.addEventListener('click', () => sendVideoCmd('movieQueuePlayItem', { index }));
 
         const removeButton = document.createElement('button');
         removeButton.className = 'btn btn-power';
+        removeButton.setAttribute('aria-label', 'Retirer de la file');
         removeButton.textContent = '🗑️';
         removeButton.addEventListener('click', () => sendVideoCmd('movieQueueRemove', { index }));
 
@@ -2472,13 +2087,15 @@
 
     function sendAudioOutput(output) {
       triggerHaptic(20);
-      sendVideoCmd('setAudioOutput', { output });
+      if (!sendVideoCmd('setAudioOutput', { output })) return;
       showToast(output === 'speakers' ? 'Son sur les haut-parleurs…' : 'Son sur la TV…', 2500);
     }
 
     function applyVideoState(state) {
       applyingRemoteState = true;
+      const previousSrc = lastVideoSrc;
       lastVideoSrc = state.src || '';
+      if (lastVideoSrc !== previousSrc) lastDuration = 0;
 
       if (state.duration && state.duration > 0) {
         lastDuration = state.duration;
@@ -2492,9 +2109,9 @@
       const seek = document.getElementById('media-seek');
       const vol = document.getElementById('media-volume');
 
-      if (titleEl) titleEl.textContent = state.title || (state.visible ? 'Lecture en cours' : 'Aucune vidéo');
-      if (playBtn) playBtn.textContent = state.playing ? '⏸ Pause' : '▶️ Lecture';
-      if (muteBtn) muteBtn.textContent = state.muted ? '🔊 Active Son' : '🔇 Mute';
+      if (titleEl) titleEl.textContent = state.title || (state.visible ? 'Lecture en cours' : 'Aucune lecture en cours');
+      if (playBtn) playBtn.textContent = state.playing ? '⏸ Pause' : '▶ Lire';
+      if (muteBtn) muteBtn.textContent = state.muted ? 'Réactiver' : 'Muet';
       if (audioModeBtn) audioModeBtn.classList.toggle('btn-accent', state.mode !== 'video');
       if (videoModeBtn) videoModeBtn.classList.toggle('btn-accent', state.mode === 'video');
 
@@ -2512,7 +2129,10 @@
       }
 
       if (vol && typeof state.volume === 'number') vol.value = Math.round(state.volume * 100);
-      renderVideoList(knownVideos);
+      document.getElementById('radio-title').textContent = titleEl.textContent;
+      document.getElementById('radio-mute-btn').textContent = muteBtn.textContent;
+      document.getElementById('radio-volume').value = vol.value;
+      if (lastVideoSrc !== previousSrc) renderVideoList(knownVideos);
       applyingRemoteState = false;
     }
 
@@ -2527,6 +2147,8 @@
         if (seekReleaseTimer) clearTimeout(seekReleaseTimer);
       }
       dataConn.send(Object.assign({ type: 'video', action }, extra));
+      if (action === 'movieQueueAdd' || action === 'addToPlaylist') showToast('Ajout à la liste « À suivre »…', 1500);
+      return true;
     }
 
     function cancelYoutubeDownload() {
@@ -2549,13 +2171,14 @@
     }
 
     function playRemoteVideo(src, title) {
-      lastVideoSrc = src;
-      sendVideoCmd('play', { src, title });
+      if (!sendVideoCmd('play', { src, title })) return;
       showToast("Lecture envoyée au réveil");
     }
 
     function onVolumeInput(value) {
       if (applyingRemoteState) return;
+      document.getElementById('radio-volume').value = value;
+      document.getElementById('media-volume').value = value;
       sendVideoCmd('volume', { volume: Number(value) / 100 });
     }
 
@@ -2600,6 +2223,7 @@
     function sendCustomChannel() {
       const input = document.getElementById('custom-channel');
       const val = input.value.trim();
+      if (!input.reportValidity()) return;
       if (val !== "") {
         changeBboxChannel(val);
         input.blur();
@@ -2608,7 +2232,7 @@
 
     function restartApp() {
       triggerHaptic();
-      sendBboxCmd('restart_app');
+      if (confirm('Redémarrer l’application de Jacqueline ?')) sendBboxCmd('restart_app');
     }
 
     function loadRadioList() {
@@ -2618,14 +2242,13 @@
       listEl.innerHTML = '';
       listRadio.forEach((station, index) => {
         const li = document.createElement('li');
-        li.style.cssText = 'margin-bottom: 6px;';
-
         const btn = document.createElement('button');
-        btn.className = 'btn';
-        btn.style.cssText = 'width:100%; text-align:left; padding:8px;';
-        btn.textContent = `📻 ${station.name}`;
+        btn.className = 'station';
+        const number = document.createElement('small');
+        number.textContent = String(index + 1).padStart(2, '0');
+        btn.append(number, station.name);
         btn.addEventListener('click', () => {
-          sendVideoCmd('playRadioStream', { url: station.url, title: station.name });
+          if (!sendVideoCmd('playRadioStream', { url: station.url, title: station.name })) return;
           sendBboxCmd(`radio_play:${station.url}`);
           showToast(`Radio : ${station.name}`);
         });
@@ -2634,16 +2257,6 @@
         listEl.appendChild(li);
       });
 
-      //bouton pour stopper la radio
-      const stopBtn = document.createElement('button');
-      stopBtn.className = 'btn btn-power';
-      stopBtn.style.cssText = 'width:100%; text-align:left; padding:8px;';
-      stopBtn.textContent = `⏹️ Stop`;
-      stopBtn.addEventListener('click', () => {
-        sendVideoCmd('stop');
-        showToast(`Radio arrêtée`);
-      });
-      listEl.appendChild(stopBtn);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
