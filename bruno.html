@@ -344,21 +344,41 @@
       opacity: 1;
     }
 
-    #mini-call {
+    .mini-feed {
       position:fixed; z-index:150; width:clamp(144px,37vw,252px); aspect-ratio:16/10;
       padding:0; overflow:hidden; background:#152137; color:var(--mint);
       border:2px solid var(--mint); border-radius:17px; box-shadow:0 6px 24px #10203745;
       touch-action:none; cursor:grab; transition:none; -webkit-touch-callout:none;
     }
-    #mini-call:active {cursor:grabbing}
-    #mini-call:is(:hover,:active) {transform:none;filter:none}
-    #mini-call video {display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
-    #mini-call .ico {display:none}
-    #mini-call[data-side] {width:44px;height:60px;cursor:pointer}
-    #mini-call[data-side] video {display:none}
-    #mini-call[data-side] .ico {display:block;margin:auto}
-    #mini-call[data-side="left"] {border-radius:0 16px 16px 0;border-left:0}
-    #mini-call[data-side="right"] {border-radius:16px 0 0 16px;border-right:0}
+    .mini-feed:active {cursor:grabbing}
+    .mini-feed:is(:hover,:active) {transform:none;filter:none}
+    .mini-feed video {display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+    .mini-feed .ico {display:none}
+    .mini-feed[data-side] {width:44px;height:60px;cursor:pointer}
+    .mini-feed[data-side] video {display:none}
+    .mini-feed[data-side] .ico {display:block;margin:auto}
+    .mini-feed[data-side="left"] {border-radius:0 16px 16px 0;border-left:0}
+    .mini-feed[data-side="right"] {border-radius:16px 0 0 16px;border-right:0}
+    #tab-camera.active {grid-template-columns:100%}
+    #imou-view {touch-action:none;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#0d1626}
+    #imou-view.zoomed {touch-action:none;cursor:grab}
+    #imou-live {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+    .camera-transport {margin-top:14px}
+    .camera-transport button:disabled {opacity:.45;cursor:default}
+    #imou-status {color:var(--mint);font-size:14px}
+    #tab-camera .row {margin-bottom:16px;flex-wrap:wrap}
+    #tab-camera h2 {margin:0}
+    .camera-controls {display:grid;grid-template-columns:1fr 1fr 2fr;gap:12px;margin-top:16px}
+    .camera-controls .btn[aria-pressed="true"] {background:var(--mint);color:#152137}
+    .camera-controls .btn:disabled {opacity:.55;cursor:default}
+    .camera-zoom {display:flex;align-items:center;gap:12px}
+    .camera-zoom label {margin:0;white-space:nowrap}
+    @media(max-width:740px) {
+      .camera-controls {grid-template-columns:1fr 1fr}
+      .camera-controls .btn {padding:8px;gap:5px}
+      .camera-zoom {grid-column:1/-1}
+      .nav-tab {font-size:clamp(10px,3vw,12px);min-width:0}
+    }
   </style>
 </head>
 
@@ -370,6 +390,8 @@
     <symbol id="i-reveil" viewBox="0 0 24 24"><path d="M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0M3 6l3-3m12 0 3 3M12 9v4l3 2"/></symbol>
     <symbol id="i-media" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2ZM10 9l5 3-5 3Z"/></symbol>
     <symbol id="i-radio" viewBox="0 0 24 24"><path d="M3 9l15-7M3 9h18v11H3ZM7 13h4m-4 3h2m9-1a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M8 3h8m-7 0-1 8-3 3v1h14v-1l-3-3-1-8m-3 12v6"/></symbol>
     <symbol id="i-visio" viewBox="0 0 24 24"><path d="M3 6h12v12H3ZM15 10l6-3v10l-6-3"/></symbol>
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10l9-8 9 8v11h-7v-7h-4v7H3Z"/></symbol>
@@ -392,7 +414,8 @@
 <small>Divertissement</small><button class="nav-tab" aria-controls="tab-media" aria-pressed="false" data-title="Médias" onclick="switchTab('tab-media', this)"><svg class="ico" aria-hidden="true"><use href="#i-media"/></svg>Médias</button>
 <button class="nav-tab" aria-controls="tab-radio" aria-pressed="false" data-title="Radio" onclick="switchTab('tab-radio', this)"><svg class="ico" aria-hidden="true"><use href="#i-radio"/></svg>Radio</button>
 <button class="nav-tab" aria-controls="tab-visio" aria-pressed="false" data-title="Appel vidéo" onclick="switchTab('tab-visio', this)"><svg class="ico" aria-hidden="true"><use href="#i-visio"/></svg>Visio</button>
-</nav>
+<button class="nav-tab" aria-controls="tab-camera" aria-pressed="false" data-title="Caméra" onclick="switchTab('tab-camera', this)"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Caméra</button>
+  </nav>
   <header class="app-header"><h1 id="page-title">Ma Bbox</h1>
     <button class="status-badge" onclick="toggleSettings()" title="Paramètres de connexion">
       <div id="status-led" class="led-indicator led-red" title="État de connexion"></div>
@@ -726,9 +749,36 @@
       </div>
     </section>
 
+    <section id="tab-camera" class="tab-panel">
+      <div class="card dark">
+        <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Imou</h2>
+          <span id="imou-status" role="status">En attente de connexion</span>
+        </div>
+        <div id="imou-view"><video id="imou-live" autoplay muted playsinline disablepictureinpicture></video></div>
+        <div class="grid-row camera-transport">
+          <button id="imou-play" class="btn btn-accent" disabled>▶ Lecture</button>
+          <button id="imou-stop" class="btn btn-power" disabled>■ Stop</button>
+        </div>
+        <div class="camera-controls">
+          <button id="imou-pin" class="btn" aria-pressed="false" disabled><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg><span>Épingler</span></button>
+          <button id="imou-sound" class="btn" aria-pressed="false" disabled>Activer le son</button>
+          <div class="camera-zoom">
+            <label for="imou-zoom">Zoom <output id="imou-factor">1×</output></label>
+            <input id="imou-zoom" type="range" min="1" max="4" step="0.1" value="1">
+            <button id="imou-reset" class="btn" aria-label="Réinitialiser le zoom">1×</button>
+          </div>
+        </div>
+        <p class="hint">Pincez pour zoomer ou utilisez le curseur. Faites glisser l’image agrandie pour la déplacer.</p>
+      </div>
+    </section>
   </main>
 
-  <button id="mini-call" hidden aria-label="Ranger la visio sur le côté">
+  <button id="mini-camera" class="mini-feed" hidden aria-label="Ranger la caméra sur le côté">
+    <video muted autoplay playsinline disablepictureinpicture aria-hidden="true"></video>
+    <svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>
+  </button>
+
+  <button id="mini-call" class="mini-feed" hidden aria-label="Ranger la visio sur le côté">
     <video muted autoplay playsinline disablepictureinpicture aria-hidden="true"></video>
     <svg class="ico" aria-hidden="true"><use href="#i-visio"/></svg>
   </button>
@@ -866,6 +916,8 @@
       window.scrollTo(0, 0);
       updateJump();
       syncMiniCall();
+      syncCameraView();
+      if (tabId === 'tab-camera') zoomCamera();
     }
 
     // Toast de notification
@@ -956,6 +1008,7 @@
       updateStatus('orange', 'Initialisation...');
       if (typeof Peer === 'undefined') return updateStatus('red', 'Connexion indisponible');
       peer = new Peer();
+      peer.on('call', receiveCamera);
 
       peer.on('open', (id) => {
         console.log("Mon ID Téléphone :", id);
@@ -988,6 +1041,7 @@
       if (!peer || peer.destroyed) return;
 
       if (dataConn) {
+        stopCamera('Reconnexion…', false);
         dataConn.off('open');
         dataConn.off('close');
         dataConn.off('error');
@@ -1006,7 +1060,13 @@
       conn.on('close', () => clearTimeout(timer));
       async function authenticate(data) {
         if (data.type === 'pair_denied') {
-          conn.denied = true;
+          conn.denied = data.blocked ? 'Adresse IP bloquée.' : data.unavailable
+            ? 'Vérification indisponible.' : 'Code refusé. Vérifiez les réglages.';
+          if (!data.blocked && !data.unavailable) {
+            localStorage.removeItem('phone:' + peerTargetId);
+            document.getElementById('pair-code').value = '';
+          }
+          clearTimeout(retryTimer);
           return conn.close();
         }
         if (data.type === 'pair_challenge' && !expected) {
@@ -1030,6 +1090,7 @@
           clearTimeout(retryTimer);
           retryTimer = null;
         }
+        stopCamera('Direct arrêté', false);
         dataConn.send({ type: 'video', action: 'list' });
         dataConn.send({ type: 'video', action: 'getAudioOutput' });
         dataConn.send({ type: 'philips_tv', action: 'status' });
@@ -1039,7 +1100,17 @@
       conn.on('data', (data) => {
         if (conn !== dataConn || !data || typeof data !== 'object') return;
         if (!conn.callToken) return authenticate(data).catch(() => conn.close());
-        if (data.type === 'learn_status') {
+        if (data.type === 'camera_status') {
+          if (!cameraSession || data.session !== cameraSession) return;
+          const setupErrors = {
+            missing: 'Fichier camera.json absent sur le serveur.',
+            invalid: 'Vérifiez les champs de camera.json sur le serveur.',
+            not_loaded: 'Rechargez l’horloge pour activer la caméra.'
+          };
+          if (Object.hasOwn(setupErrors, data.state)) return stopCamera(setupErrors[data.state]);
+          if (data.state === 'connecting') cameraStatus.textContent = 'Connexion à la caméra…';
+          if (data.state === 'unavailable') clearCamera('Caméra indisponible. Nouvelle tentative automatique…');
+        } else if (data.type === 'learn_status') {
           showToast(`IR : ${data.message || data.status}`, 4000);
         } else if (data.type === 'tv_status' && !data.ok) {
           const msg = data.error === 'unknown_key'
@@ -1081,11 +1152,12 @@
 
       conn.on('close', () => {
         if (conn !== dataConn) return;
+        stopCamera('En attente de connexion', false);
         if (movieUpload && !movieUpload.paused) {
           clearMovieUploadRequest(movieUpload);
           setMovieUploadStatus(`Connexion interrompue : reprise de ${movieUpload.file.name} à la reconnexion…`);
         }
-        if (conn.denied) return updateStatus('red', 'Code refusé. Vérifiez les réglages.');
+        if (conn.denied) return updateStatus('red', conn.denied);
         updateStatus('red', 'Déconnecté');
         scheduleRetry(4000);
       });
@@ -1160,79 +1232,242 @@
       throw new Error('no_camera_available');
     }
 
-    const miniCall = document.getElementById('mini-call');
-    const miniVideo = miniCall.querySelector('video');
-    let miniPosition = null;
-    let drag = null;
-    let dragged = false;
+    function floatingFeed(miniCall, name, initialY) {
+      const label = miniCall.getAttribute('aria-label');
+      const miniVideo = miniCall.querySelector('video');
+      let miniPosition = null;
+      let drag = null;
+      let dragged = false;
 
-    function positionMiniCall() {
-      if (miniCall.hidden) return;
-      const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
-      const bottom = nav.top > 0 ? nav.top : innerHeight;
-      const side = miniCall.dataset.side;
-      const width = miniCall.offsetWidth;
-      const height = miniCall.offsetHeight;
-      const x = side === 'left' ? 0 : side === 'right' ? innerWidth - width
-        : Math.max(8, Math.min(miniPosition?.x ?? innerWidth, innerWidth - width - 8));
-      const y = Math.max(8, Math.min(miniPosition?.y ?? 84, bottom - height - 8));
-      miniCall.style.left = x + 'px';
-      miniCall.style.top = y + 'px';
+      function positionMiniCall() {
+        if (miniCall.hidden) return;
+        const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+        const bottom = nav.top > 0 ? nav.top : innerHeight;
+        const side = miniCall.dataset.side;
+        const width = miniCall.offsetWidth;
+        const height = miniCall.offsetHeight;
+        const x = side === 'left' ? 0 : side === 'right' ? innerWidth - width
+          : Math.max(8, Math.min(miniPosition?.x ?? innerWidth, innerWidth - width - 8));
+        const y = Math.max(8, Math.min(miniPosition?.y ?? initialY, bottom - height - 8));
+        miniCall.style.left = x + 'px';
+        miniCall.style.top = y + 'px';
+      }
+
+      function display(stream) {
+        const visible = !!stream;
+        miniCall.hidden = !visible;
+        if (!visible) {
+          drag = null;
+          miniVideo.srcObject = null;
+          miniPosition = null;
+          delete miniCall.dataset.side;
+          miniCall.setAttribute('aria-label', label);
+          return;
+        }
+        // Le son reste sur la vidéo principale, même quand la vignette est rangée.
+        if (miniVideo.srcObject !== stream) miniVideo.srcObject = stream;
+        positionMiniCall();
+      }
+
+      miniCall.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        dragged = false;
+        if (miniCall.dataset.side) return;
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
+          left: miniCall.offsetLeft, top: miniCall.offsetTop };
+        miniCall.setPointerCapture(event.pointerId);
+      });
+      miniCall.addEventListener('pointermove', event => {
+        if (drag?.id !== event.pointerId) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!dragged && Math.hypot(dx, dy) < 6) return;
+        dragged = true;
+        miniPosition = { x: drag.left + dx, y: drag.top + dy };
+        positionMiniCall();
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        miniCall.addEventListener(type, event => {
+          if (drag?.id === event.pointerId) drag = null;
+        });
+      }
+      miniCall.addEventListener('click', event => {
+        if (dragged && event.detail) return;
+        if (miniCall.dataset.side) {
+          delete miniCall.dataset.side;
+          miniCall.setAttribute('aria-label', label);
+        } else {
+          const rect = miniCall.getBoundingClientRect();
+          miniPosition = { x: rect.left, y: rect.top };
+          miniCall.dataset.side = rect.left + rect.width / 2 < innerWidth / 2 ? 'left' : 'right';
+          miniCall.setAttribute('aria-label', 'Afficher ' + name);
+        }
+        positionMiniCall();
+      });
+      window.addEventListener('resize', positionMiniCall);
+
+      return display;
     }
 
+    const visioPreview = floatingFeed(document.getElementById('mini-call'), 'la visio', 84);
+    const cameraPreview = floatingFeed(document.getElementById('mini-camera'), 'la caméra', 270);
     function syncMiniCall() {
-      const stream = document.getElementById('remote-video').srcObject;
-      const visible = !!stream && !document.getElementById('tab-visio').classList.contains('active');
-      miniCall.hidden = !visible;
-      if (!visible) {
-        drag = null;
-        miniVideo.srcObject = null;
-        miniPosition = null;
-        delete miniCall.dataset.side;
-        miniCall.setAttribute('aria-label', 'Ranger la visio sur le côté');
+      const inTab = document.getElementById('tab-visio').classList.contains('active');
+      visioPreview(inTab ? null : document.getElementById('remote-video').srcObject);
+    }
+
+    const cameraVideo = document.getElementById('imou-live');
+    const cameraStatus = document.getElementById('imou-status');
+    const soundButton = document.getElementById('imou-sound');
+    const pinButton = document.getElementById('imou-pin');
+    const cameraView = document.getElementById('imou-view');
+    const zoomControl = document.getElementById('imou-zoom');
+    const cameraPlay = document.getElementById('imou-play');
+    const cameraStop = document.getElementById('imou-stop');
+    let cameraSession = null;
+    cameraPlay.onclick = () => {
+      if (cameraSession || !dataConn?.open || !dataConn.callToken) return;
+      cameraSession = crypto.randomUUID();
+      cameraPlay.disabled = true;
+      cameraStop.disabled = false;
+      cameraStatus.textContent = 'Connexion à la caméra…';
+      dataConn.send({ type: 'camera_play', session: cameraSession });
+    };
+    function stopCamera(message, notify = true) {
+      const session = cameraSession;
+      cameraSession = null;
+      pinned = false;
+      cameraPlay.disabled = !dataConn?.open || !dataConn.callToken;
+      cameraStop.disabled = true;
+      clearCamera(message);
+      if (notify && session && dataConn?.open) dataConn.send({ type: 'camera_stop', session });
+    }
+    cameraStop.onclick = () => stopCamera('Direct arrêté');
+    let cameraCall = null;
+    let pinned = false;
+    let panX = 0, panY = 0, panStart;
+
+    function syncCameraView() {
+      const inTab = document.getElementById('tab-camera').classList.contains('active');
+      const stream = cameraVideo.srcObject;
+      cameraPreview(pinned && !inTab ? stream : null);
+      if (!inTab && !pinned) cameraVideo.muted = true;
+      if (inTab && stream && cameraVideo.paused) cameraVideo.play().catch(() => {});
+      pinButton.setAttribute('aria-pressed', String(pinned));
+      pinButton.querySelector('span').textContent = pinned ? 'Détacher' : 'Épingler';
+      pinButton.disabled = !stream;
+      soundButton.disabled = !stream?.getAudioTracks().length;
+      soundButton.setAttribute('aria-pressed', String(!cameraVideo.muted));
+      soundButton.textContent = stream && soundButton.disabled ? 'Sans piste audio'
+        : cameraVideo.muted ? 'Activer le son' : 'Couper le son';
+    }
+
+    function clearCamera(message) {
+      const old = cameraCall;
+      cameraCall = null;
+      old?.close();
+      cameraVideo.srcObject = null;
+      cameraVideo.muted = true;
+      cameraStatus.textContent = message;
+      syncCameraView();
+    }
+
+    function receiveCamera(call) {
+      if (!cameraSession || call.metadata?.session !== cameraSession ||
+          !dataConn?.open || !dataConn.callToken || call.peer !== peerTargetId ||
+          call.metadata?.type !== 'imou' || call.metadata.token !== dataConn.callToken) return call.close();
+      clearCamera('Ouverture du direct…');
+      cameraCall = call;
+      const lost = () => {
+        if (cameraCall === call) clearCamera('Flux interrompu. Reconnexion…');
+      };
+      call.on('close', lost);
+      call.on('error', lost);
+      call.on('stream', stream => {
+        if (cameraCall !== call || cameraVideo.srcObject === stream) return;
+        cameraVideo.srcObject = stream;
+        cameraStatus.textContent = 'En direct';
+        stream.onaddtrack = syncCameraView;
+        stream.onremovetrack = syncCameraView;
+        stream.oninactive = lost;
+        syncCameraView();
+      });
+      // Réception seule : ni caméra ni micro du téléphone.
+      call.answer();
+    }
+
+    pinButton.onclick = () => {
+      pinned = !pinned;
+      syncCameraView();
+      if (pinned) showToast('La caméra restera visible dans les autres onglets.');
+    };
+    soundButton.onclick = async () => {
+      cameraVideo.muted = !cameraVideo.muted;
+      try { await cameraVideo.play(); }
+      catch { cameraVideo.muted = true; showToast('Lecture audio indisponible.'); }
+      syncCameraView();
+    };
+
+    function zoomCamera() {
+      const scale = Number(zoomControl.value);
+      const maxX = cameraView.clientWidth * (scale - 1) / 2;
+      const maxY = cameraView.clientHeight * (scale - 1) / 2;
+      panX = Math.max(-maxX, Math.min(maxX, panX));
+      panY = Math.max(-maxY, Math.min(maxY, panY));
+      cameraVideo.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+      cameraView.classList.toggle('zoomed', scale > 1);
+      document.getElementById('imou-factor').textContent = scale.toLocaleString('fr') + '×';
+    }
+    zoomControl.oninput = zoomCamera;
+    document.getElementById('imou-reset').onclick = () => {
+      zoomControl.value = 1;
+      zoomCamera();
+    };
+    const cameraTouches = new Map();
+    function startGesture() {
+      const [a, b] = cameraTouches.values();
+      if (!a) { panStart = null; return; }
+      if (!b) {
+        panStart = { x: a.x - panX, y: a.y - panY };
         return;
       }
-      // Le son reste sur la vidéo principale, même quand la vignette est rangée.
-      if (miniVideo.srcObject !== stream) miniVideo.srcObject = stream;
-      positionMiniCall();
+      const rect = cameraView.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      panStart = {
+        distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        scale: Number(zoomControl.value), cx, cy,
+        x: (a.x + b.x) / 2 - cx - panX,
+        y: (a.y + b.y) / 2 - cy - panY
+      };
     }
-
-    miniCall.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0) return;
-      dragged = false;
-      if (miniCall.dataset.side) return;
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-        left: miniCall.offsetLeft, top: miniCall.offsetTop };
-      miniCall.setPointerCapture(event.pointerId);
-    });
-    miniCall.addEventListener('pointermove', event => {
-      if (drag?.id !== event.pointerId) return;
-      const dx = event.clientX - drag.x;
-      const dy = event.clientY - drag.y;
-      if (!dragged && Math.hypot(dx, dy) < 6) return;
-      dragged = true;
-      miniPosition = { x: drag.left + dx, y: drag.top + dy };
-      positionMiniCall();
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      miniCall.addEventListener(type, event => {
-        if (drag?.id === event.pointerId) drag = null;
-      });
-    }
-    miniCall.addEventListener('click', event => {
-      if (dragged && event.detail) return;
-      if (miniCall.dataset.side) {
-        delete miniCall.dataset.side;
-        miniCall.setAttribute('aria-label', 'Ranger la visio sur le côté');
+    cameraView.onpointerdown = event => {
+      if (event.button !== 0 || cameraTouches.size >= 2) return;
+      cameraView.setPointerCapture(event.pointerId);
+      cameraTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      startGesture();
+    };
+    cameraView.onpointermove = event => {
+      if (!cameraTouches.has(event.pointerId)) return;
+      cameraTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const [a, b] = cameraTouches.values();
+      if (b) {
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        zoomControl.value = panStart.scale * distance / panStart.distance;
+        const ratio = Number(zoomControl.value) / panStart.scale;
+        panX = (a.x + b.x) / 2 - panStart.cx - panStart.x * ratio;
+        panY = (a.y + b.y) / 2 - panStart.cy - panStart.y * ratio;
       } else {
-        const rect = miniCall.getBoundingClientRect();
-        miniPosition = { x: rect.left, y: rect.top };
-        miniCall.dataset.side = rect.left + rect.width / 2 < innerWidth / 2 ? 'left' : 'right';
-        miniCall.setAttribute('aria-label', 'Afficher la mini-visio');
+        panX = a.x - panStart.x;
+        panY = a.y - panStart.y;
       }
-      positionMiniCall();
-    });
-    window.addEventListener('resize', positionMiniCall);
+      zoomCamera();
+    };
+    cameraView.onlostpointercapture = event => {
+      cameraTouches.delete(event.pointerId);
+      startGesture();
+    };
+    window.addEventListener('resize', zoomCamera);
 
     function attachMediaCallHandlers(mediaCall) {
       activeMediaCall = mediaCall;
