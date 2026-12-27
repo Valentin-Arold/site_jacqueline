@@ -360,6 +360,21 @@
     .mini-feed[data-side="left"] {border-radius:0 16px 16px 0;border-left:0}
     .mini-feed[data-side="right"] {border-radius:16px 0 0 16px;border-right:0}
     #tab-camera.active {grid-template-columns:100%}
+    #mini-camera:not([data-side]) {
+      width:var(--camera-width,clamp(144px,37vw,252px));
+      max-width:var(--camera-limit,calc(100vw - 16px));
+    }
+    #mini-camera[data-side] .grip {display:none}
+    .grip {position:absolute;width:34px;height:34px;cursor:nwse-resize}
+    .grip::before {
+      content:"";position:absolute;inset:7px auto auto 7px;width:11px;height:11px;
+      border:solid white;border-width:3px 0 0 3px;border-radius:6px 0 0;
+      filter:drop-shadow(0 1px 2px #122137);
+    }
+    .grip[data-corner="nw"] {top:0;left:0}
+    .grip[data-corner="ne"] {top:0;right:0;transform:rotate(90deg);cursor:nesw-resize}
+    .grip[data-corner="sw"] {bottom:0;left:0;transform:rotate(-90deg);cursor:nesw-resize}
+    .grip[data-corner="se"] {bottom:0;right:0;transform:rotate(180deg)}
     #imou-view {touch-action:none;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#0d1626}
     #imou-view.zoomed {touch-action:none;cursor:grab}
     #imou-live {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
@@ -776,6 +791,10 @@
   <button id="mini-camera" class="mini-feed" hidden aria-label="Ranger la caméra sur le côté">
     <video muted autoplay playsinline disablepictureinpicture aria-hidden="true"></video>
     <svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>
+    <span class="grip" data-corner="nw" aria-hidden="true" title="Glisser pour redimensionner"></span>
+    <span class="grip" data-corner="ne" aria-hidden="true" title="Glisser pour redimensionner"></span>
+    <span class="grip" data-corner="sw" aria-hidden="true" title="Glisser pour redimensionner"></span>
+    <span class="grip" data-corner="se" aria-hidden="true" title="Glisser pour redimensionner"></span>
   </button>
 
   <button id="mini-call" class="mini-feed" hidden aria-label="Ranger la visio sur le côté">
@@ -1235,14 +1254,25 @@
     function floatingFeed(miniCall, name, initialY) {
       const label = miniCall.getAttribute('aria-label');
       const miniVideo = miniCall.querySelector('video');
+      const resizable = !!miniCall.querySelector('.grip');
+      const ratio = 16 / 10;
       let miniPosition = null;
       let drag = null;
       let dragged = false;
 
+      function availableBottom() {
+        const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+        return nav.top > 0 ? nav.top : innerHeight;
+      }
+
+      function maxWidth(bottom) {
+        return Math.min(innerWidth - 16, (bottom - 16) * ratio);
+      }
+
       function positionMiniCall() {
         if (miniCall.hidden) return;
-        const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
-        const bottom = nav.top > 0 ? nav.top : innerHeight;
+        const bottom = availableBottom();
+        if (resizable) miniCall.style.setProperty('--camera-limit', maxWidth(bottom) + 'px');
         const side = miniCall.dataset.side;
         const width = miniCall.offsetWidth;
         const height = miniCall.offsetHeight;
@@ -1274,7 +1304,8 @@
         dragged = false;
         if (miniCall.dataset.side) return;
         drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-          left: miniCall.offsetLeft, top: miniCall.offsetTop };
+          left: miniCall.offsetLeft, top: miniCall.offsetTop,
+          width: miniCall.offsetWidth, corner: event.target.dataset.corner };
         miniCall.setPointerCapture(event.pointerId);
       });
       miniCall.addEventListener('pointermove', event => {
@@ -1283,7 +1314,20 @@
         const dy = event.clientY - drag.y;
         if (!dragged && Math.hypot(dx, dy) < 6) return;
         dragged = true;
-        miniPosition = { x: drag.left + dx, y: drag.top + dy };
+        if (drag.corner) {
+          const west = drag.corner.endsWith('w');
+          const north = drag.corner.startsWith('n');
+          // Projeter le geste sur la diagonale pour conserver les proportions.
+          const delta = ((west ? -dx : dx) + (north ? -dy : dy) / ratio) / (1 + 1 / ratio ** 2);
+          const width = Math.min(maxWidth(availableBottom()), Math.max(144, drag.width + delta));
+          miniCall.style.setProperty('--camera-width', width + 'px');
+          miniPosition = {
+            x: drag.left + (west ? drag.width - width : 0),
+            y: drag.top + (north ? (drag.width - width) / ratio : 0)
+          };
+        } else {
+          miniPosition = { x: drag.left + dx, y: drag.top + dy };
+        }
         positionMiniCall();
       });
       for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
