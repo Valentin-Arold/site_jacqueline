@@ -380,6 +380,18 @@
     .grip[data-corner="ne"] {top:0;right:0;transform:rotate(90deg);cursor:nesw-resize}
     .grip[data-corner="sw"] {bottom:0;left:0;transform:rotate(-90deg);cursor:nesw-resize}
     .grip[data-corner="se"] {bottom:0;right:0;transform:rotate(180deg)}
+    .tv-heading {flex-wrap:wrap}
+    .tv-heading h2 {flex:1}
+    .tv-heading span {font-size:13px;font-weight:600;white-space:nowrap}
+    .camera-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+    .camera-actions [hidden],#imou-return[hidden] {display:none}
+    #ptz-pad {display:flex;gap:6px}
+    #ptz-pad button {padding:0;width:46px;font-size:21px}
+    body.detached {margin:0;padding:0;background:#0d1626}
+    .detached .card {border-radius:0;padding:14px;min-height:100vh}
+    .detached #imou-view {max-height:calc(100vh - 260px);min-height:180px;width:100%;margin:auto}
+    .detached #imou-pin,.detached .hint,.detached h2 svg {display:none}
+    .detached .camera-controls {grid-template-columns:auto 1fr}
     #imou-view {touch-action:none;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#0d1626}
     #imou-view.zoomed {touch-action:none;cursor:grab}
     #imou-live {display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
@@ -399,6 +411,27 @@
       .camera-zoom {grid-column:1/-1}
       .nav-tab {font-size:clamp(10px,3vw,12px);min-width:0}
     }
+    #tab-reminders.active {grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr))}
+    #tab-reminders h2 {margin:0}
+    #rem-list article {border-top:1px solid var(--line);padding:18px 0;overflow-wrap:anywhere}
+    #rem-list strong {font-size:18px;white-space:pre-wrap}
+    #rem-list .next {color:#006958;font-size:15px;font-weight:650;margin-bottom:8px}
+    #rem-list .row {flex-wrap:wrap;justify-content:start;gap:6px}
+    #rem-list .btn {padding:8px 11px;font-size:14px;min-height:44px}
+    #rem-form textarea {width:100%;border:1px solid #d5dde7;background:#f8fafc;padding:12px;border-radius:12px;font:inherit;resize:vertical}
+    .rem-pair {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+    #rem-form fieldset {border:none;margin:20px 0 0;padding:0;min-width:0}
+    #rem-form legend {font-size:14px;font-weight:600}
+    .rem-options {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+    .rem-options label,.rem-check {display:flex;align-items:center;gap:5px;margin:0;padding:10px;background:#edf1f6;border-radius:12px;cursor:pointer;min-height:44px}
+    .rem-options label:has(:checked),.rem-check:has(:checked) {background:#d7f6ec;color:#005947}
+    #rem-form input[type=checkbox] {width:17px;min-height:17px;margin:0;accent-color:#077665}
+    #rem-preview {white-space:pre-line;background:#192539;color:white;border-radius:16px;padding:15px;margin:16px 0;font-size:15px}
+    #rem-error {color:#a3223b}
+    #rem-save {width:100%}
+    #rem-alerts {position:fixed;top:15px;left:5%;right:5%;z-index:2147483647;pointer-events:none}
+    #rem-alerts div {background:#152137;color:white;border:2px solid var(--mint);border-radius:16px;padding:20px;max-width:620px;margin:5px auto;overflow-wrap:anywhere;font-weight:bold}
+    @media(max-width:740px){.bottom-nav {overflow-x:auto;justify-content:flex-start}.nav-tab {min-width:49px;flex:1 0 49px}}
   </style>
 </head>
 
@@ -426,6 +459,7 @@
     <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 6h17M3 12h10M3 18h8m5-4 5 3-5 3Z"/></symbol>
     <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 11v3m5-8v13m5-16v18m5-14v10m4-7v4"/></symbol>
   </svg>
+  <div id="rem-alerts" role="alert"></div>
   <nav class="bottom-nav" aria-label="Navigation principale"><div class="brand"><b><svg class="ico" aria-hidden="true"><use href="#i-wave"/></svg></b>Bruno</div><small>Télécommandes</small><button class="nav-tab active" aria-controls="tab-bbox" aria-pressed="true" data-title="Ma Bbox" onclick="switchTab('tab-bbox', this)"><svg class="ico" aria-hidden="true"><use href="#i-bbox"/></svg>Bbox</button>
 <button class="nav-tab" aria-controls="tab-salon" aria-pressed="false" data-title="TV du salon" onclick="switchTab('tab-salon', this)"><svg class="ico" aria-hidden="true"><use href="#i-salon"/></svg>Salon</button>
 <!-- Réveil désactivé temporairement
@@ -434,6 +468,7 @@
 <small>Divertissement</small><button class="nav-tab" aria-controls="tab-media" aria-pressed="false" data-title="Médias" onclick="switchTab('tab-media', this)"><svg class="ico" aria-hidden="true"><use href="#i-media"/></svg>Médias</button>
 <button class="nav-tab" aria-controls="tab-radio" aria-pressed="false" data-title="Radio" onclick="switchTab('tab-radio', this)"><svg class="ico" aria-hidden="true"><use href="#i-radio"/></svg>Radio</button>
 <button class="nav-tab" aria-controls="tab-visio" aria-pressed="false" data-title="Appel vidéo" onclick="switchTab('tab-visio', this)"><svg class="ico" aria-hidden="true"><use href="#i-visio"/></svg>Visio</button>
+<button class="nav-tab" aria-controls="tab-reminders" aria-pressed="false" data-title="Rappels" onclick="switchTab('tab-reminders', this)"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM10 21h4"/></svg>Rappels</button>
 <button class="nav-tab" aria-controls="tab-camera" aria-pressed="false" data-title="Caméra" onclick="switchTab('tab-camera', this)"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Caméra</button>
   </nav>
   <header class="app-header"><h1 id="page-title">Ma Bbox</h1>
@@ -573,7 +608,7 @@
 
 <section id="tab-bbox" class="tab-panel active remote">
       <div class="card dark">
-        <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendBboxCmd('power')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div>
+        <div class="row tv-heading"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><span id="tv-badge">⚪ Inconnu</span><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendBboxCmd('power')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div>
         <div class="grid-row"><button class="btn " onclick="sendBboxCmd('home')"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Accueil</button>
           <button class="btn " onclick="sendBboxCmd('return')"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Retour</button></div>
         <div class="dial"><button class="btn up" aria-label="Haut" onclick="sendBboxCmd('up')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
@@ -626,7 +661,12 @@
           <button class="btn " onclick="sendTvCmd('tv_8')">8</button>
           <button class="btn " onclick="sendTvCmd('tv_9')">9</button>
           <button class="btn " onclick="sendTvCmd('tv_0')">0</button></div><div class="grid-row"><button onclick="sendPhilipsHdmi(1)" class="btn">HDMI 1</button>
-          <button onclick="sendPhilipsHdmi(2)" class="btn">HDMI 2</button></div><p class="hint" id="philips-tv-status">TV Titan OS</p>
+          <button onclick="sendPhilipsHdmi(2)" class="btn">HDMI 2</button></div><p id="philips-tv-status" role="status">⚪ État indéterminé</p>
+        <details>
+          <summary>Diagnostic TV</summary>
+          <p id="philips-checks" class="hint" style="white-space:pre-line">En attente du premier contrôle.</p>
+          <button class="btn" onclick="sendPhilipsRequest('status')">Vérifier maintenant</button>
+        </details>
       </div>
     </section>
 <!-- Réveil désactivé temporairement
@@ -769,7 +809,45 @@
       </div>
     </section>
 
+    <section id="tab-reminders" class="tab-panel">
+      <div class="card">
+        <div class="row"><h2>Mes rappels</h2><button class="btn btn-accent" id="rem-add" disabled>＋ Ajouter</button></div>
+        <p id="rem-sync" class="hint" role="status">En attente de connexion</p>
+        <div id="rem-list"></div>
+      </div>
+      <form class="card" id="rem-form" hidden>
+        <div class="row"><h2 id="rem-title">Nouveau rappel</h2><button type="button" class="btn" id="rem-cancel">Annuler</button></div>
+        <label for="rem-text">Message</label>
+        <textarea id="rem-text" rows="3" maxlength="500" required placeholder="Jacqueline, c’est l’heure du déjeuner."></textarea>
+        <div class="rem-pair">
+          <div><label for="rem-date">À partir du</label><input id="rem-date" type="date" required></div>
+          <div><label for="rem-time">Heure du PC</label><input id="rem-time" type="time" required></div>
+        </div>
+        <label for="rem-mode">Fréquence</label>
+        <select id="rem-mode"><option value="once">Une seule fois</option><option value="daily">Tous les jours</option><option value="weekly">Certains jours de la semaine</option></select>
+        <div id="rem-days" class="rem-options" hidden></div>
+        <label id="rem-cap" hidden>Nombre total de dates
+          <input id="rem-limit" type="number" min="1" placeholder="Sans limite">
+        </label>
+        <fieldset><legend>Comment prévenir Jacqueline ?</legend>
+          <div class="rem-options">
+            <label><input type="checkbox" id="rem-voice" checked> Voix</label>
+            <label><input type="checkbox" id="rem-beep"> Bip</label>
+            <label><input type="checkbox" id="rem-display" checked> Texte</label>
+          </div>
+        </fieldset>
+        <div class="rem-pair">
+          <div><label for="rem-count">Relances</label><input id="rem-count" type="number" min="0" value="0" required></div>
+          <div><label for="rem-gap">Intervalle (min)</label><input id="rem-gap" type="number" min="1" value="5" required></div>
+        </div>
+        <div id="rem-preview" role="status"></div>
+        <label class="rem-check"><input id="rem-enabled" type="checkbox" checked> Rappel actif</label>
+        <p id="rem-error" role="alert"></p>
+        <button class="btn btn-accent" id="rem-save">Enregistrer</button>
+      </form>
+    </section>
     <section id="tab-camera" class="tab-panel">
+      <button id="imou-return" class="btn" hidden>Ramener la caméra ici</button>
       <div class="card dark">
         <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Imou</h2>
           <span id="imou-status" role="status">En attente de connexion</span>
@@ -787,6 +865,17 @@
             <input id="imou-zoom" type="range" min="1" max="4" step="0.1" value="1">
             <button id="imou-reset" class="btn" aria-label="Réinitialiser le zoom">1×</button>
           </div>
+        </div>
+        <div class="camera-actions">
+          <button class="btn" id="imou-window">↗ Fenêtre séparée</button>
+          <div id="ptz-pad" role="group" aria-label="Orientation de la caméra" hidden>
+            <button class="btn" data-move="left" aria-label="Gauche">←</button>
+            <button class="btn" data-move="up" aria-label="Haut">↑</button>
+            <button class="btn" data-move="down" aria-label="Bas">↓</button>
+            <button class="btn" data-move="right" aria-label="Droite">→</button>
+          </div>
+          <small id="ptz-note" role="status"></small>
+          <button class="btn" id="ptz-retry" hidden>Réessayer</button>
         </div>
         <p class="hint">Pincez pour zoomer ou utilisez le curseur. Faites glisser l’image agrandie pour la déplacer.</p>
       </div>
@@ -927,6 +1016,198 @@
     }
 
     // Gestion de la navigation par Onglets
+    const remindersUI = (() => {
+      const el = key => document.getElementById('rem-' + key);
+      const form = el('form');
+      const weekdays = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+      const week = [1,2,3,4,5,6,0];
+      let today, zone, editing, timer, previewId, saving, sound;
+      const days = week.map(d => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = d;
+        label.append(input, weekdays[d]);
+        el('days').append(label);
+        return input;
+      });
+      const format = (stamp, date = true) => new Date(stamp).toLocaleString('fr-FR', {
+        timeZone: zone, ...(date ? { weekday:'short', day:'numeric', month:'short', year:'numeric' } : {}),
+        hour:'2-digit', minute:'2-digit'
+      });
+      function send(action, item) {
+        if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+        const requestId = crypto.randomUUID();
+        dataConn.send({ type:'reminder_request', action, item, requestId });
+        return requestId;
+      }
+      function read() {
+        const mode = el('mode').value;
+        return { id: editing?.id, version: editing?.version, text: el('text').value.trim(),
+          times:[el('time').value], start:el('date').value,
+          days:mode === 'weekly' ? days.filter(d => d.checked).map(d => Number(d.value)) : week,
+          limit:mode === 'once' ? 1 : Number(el('limit').value),
+          repeats:Number(el('count').value), interval:Number(el('gap').value),
+          voice:el('voice').checked, beep:el('beep').checked, display:el('display').checked, enabled:el('enabled').checked };
+      }
+      function preview() {
+        const mode = el('mode').value;
+        document.querySelector('label[for=rem-date]').textContent = mode === 'once' ? 'Date' : 'À partir du';
+        el('days').hidden = mode !== 'weekly';
+        el('cap').hidden = el('limit').disabled = mode === 'once';
+        el('gap').disabled = Number(el('count').value) === 0;
+        if (el('gap').disabled) el('gap').value = 5;
+        clearTimeout(timer);
+        previewId = null;
+        const item = read();
+        el('error').textContent = '';
+        el('preview').textContent = !item.days.length ? 'Choisis au moins un jour.' :
+          !(item.beep || item.voice || item.display) ? 'Choisis au moins un signal.' :
+          !item.times[0] || !item.start ? 'Choisis une date et une heure pour voir les prochaines annonces.' : 'Calcul des horaires…';
+        if (item.days.length && (item.beep || item.voice || item.display) && item.times[0] && item.start) {
+          timer = setTimeout(() => { previewId = send('preview', { ...item, text:'Aperçu' }); }, 250);
+        }
+      }
+      function open(item, copy = false) {
+        editing = copy ? null : item;
+        form.reset();
+        form.hidden = false;
+        el('title').textContent = copy ? 'Copie du rappel' : item ? 'Modifier le rappel' : 'Nouveau rappel';
+        const current = new Intl.DateTimeFormat('sv-SE', { timeZone:zone }).format(new Date());
+        el('date').value = item && !copy ? item.start : current || today;
+        for (const d of days) d.checked = !!item?.days.includes(Number(d.value));
+        if (item) {
+          el('text').value = item.text;
+          el('time').value = item.times[0];
+          el('mode').value = item.days.length < 7 ? 'weekly' : item.limit === 1 ? 'once' : 'daily';
+          el('limit').value = item.limit || '';
+          el('count').value = item.repeats;
+          el('gap').value = item.interval;
+          for (const key of ['enabled','voice','beep','display']) el(key).checked = item[key];
+        }
+        preview();
+        form.scrollIntoView({block:'start'});
+      }
+      el('add').onclick = () => open(null);
+      el('cancel').onclick = () => { form.hidden = true; el('add').scrollIntoView({block:'center'}); };
+      form.oninput = preview;
+      form.onsubmit = event => {
+        event.preventDefault();
+        const item = read();
+        if (!item.text || !item.days.length || !(item.voice || item.display || item.beep)) {
+          el('error').textContent = 'Vérifie le message, les jours et les signaux.';
+          return;
+        }
+        saving = send('save', item);
+        el('save').disabled = !!saving;
+      };
+      function render(data) {
+        today = data.today;
+        zone = data.zone;
+        el('add').disabled = false;
+        el('sync').textContent = 'Heure du PC · ' + zone + ' · ' + data.items.filter(r => r.upcoming).length + ' à venir';
+        const list = el('list');
+        list.replaceChildren();
+        if (!data.items.length) list.textContent = 'Aucun rappel programmé. Appuie sur Ajouter pour commencer.';
+        for (const item of data.items.sort((a,b) => (a.upcoming ?? Infinity) - (b.upcoming ?? Infinity))) {
+          const card = document.createElement('article');
+          function line(tag, value, cls) {
+            const node = document.createElement(tag);
+            node.className = cls || '';
+            node.textContent = value;
+            card.append(node);
+            return node;
+          }
+          line('div', item.upcoming ? format(item.upcoming) : item.enabled ? 'Terminé' : 'Désactivé', 'next');
+          line('strong', item.text);
+          const signals = [item.beep && 'Bip', item.voice && 'Voix', item.display && 'Texte'].filter(Boolean);
+          const freq = item.days.length === 7 ? item.limit === 1 ? item.start.split('-').reverse().join('/') : 'Tous les jours'
+            : week.filter(d => item.days.includes(d)).map(d => weekdays[d]).join(', ');
+          line('p', [freq, item.times[0], item.limit && item.limit !== 1 && item.limit + ' dates',
+            item.repeats && '+' + item.repeats + ' relance(s) à ' + item.interval + ' min', ...signals].filter(Boolean).join(' · '), 'hint');
+          const actions = line('div', '', 'row');
+          function button(title, fn, cls = '') {
+            const btn = document.createElement('button');
+            btn.className = 'btn ' + cls;
+            btn.textContent = title;
+            btn.onclick = fn;
+            actions.append(btn);
+          }
+          button('Modifier', () => open(item));
+          if (item.upcoming || !item.enabled) button(item.enabled ? 'Désactiver' : 'Activer', () => send('toggle', item));
+          button('Dupliquer', () => open(item, true));
+          button('Supprimer', () => {
+            if (confirm('Supprimer ce rappel ?\n' + item.text)) send('delete', item);
+          }, 'btn-power');
+          list.append(card);
+        }
+      }
+      function unlock() {
+        if (!window.AudioContext) return;
+        sound ||= new AudioContext();
+        if (sound.state !== 'running') sound.resume().catch(() => {});
+      }
+      document.addEventListener('pointerdown', unlock);
+      function fire(data) {
+        if (data.display) {
+          const note = document.createElement('div');
+          note.textContent = data.text;
+          el('alerts').append(note);
+          setTimeout(() => note.remove(), 30000);
+        }
+        if (data.voice && window.speechSynthesis) {
+          const speech = new SpeechSynthesisUtterance(data.text);
+          speech.lang = 'fr-FR';
+          setTimeout(() => speechSynthesis.speak(speech), data.beep ? 500 : 0);
+        }
+        if (data.beep && sound?.state === 'running') {
+          const tone = sound.createOscillator(), volume = sound.createGain();
+          tone.frequency.value = 740;
+          volume.gain.value = 0.18;
+          tone.connect(volume).connect(sound.destination);
+          tone.start();
+          tone.stop(sound.currentTime + 0.35);
+        }
+      }
+      function receive(data) {
+        if (data.type === 'reminder_fire') return fire(data);
+        if (data.requestId && data.requestId === saving) {
+          saving = null;
+          el('save').disabled = false;
+          if (data.type === 'reminder_list') {
+            el('cancel').click();
+            showToast('Rappel enregistré');
+          }
+        }
+        if (data.type === 'reminder_preview' && previewId === data.requestId) {
+          const { repeats, interval } = read();
+          el('preview').textContent = data.dates.length ? 'Prochaines annonces\n' + data.dates.map(at => {
+            const stamps = [format(at)];
+            for (let i=1; i<=Math.min(repeats, 4); i++) {
+              const next = at + i * interval * 60000;
+              stamps.push(format(next, format(next).slice(0,-5) !== format(at).slice(0,-5)));
+            }
+            if (repeats > 4) stamps.push('… ' + format(at + repeats * interval * 60000));
+            return stamps.join(' → ');
+          }).join('\n') : 'Aucune date à venir. Choisis une autre date ou heure.';
+        }
+        if (data.type === 'reminder_list') render(data);
+        if (data.type === 'reminder_error') {
+          const message = { past:'Aucune date à venir. Modifie la date ou l’heure.', conflict:'Rappel modifié ailleurs. Rouvre-le depuis la liste.',
+            invalid:'Vérifie les champs du rappel.' }[data.reason] || 'Service de rappels indisponible.';
+          if (data.requestId === previewId) el('preview').textContent = message;
+          else { el('error').textContent = message; showToast(message); }
+          if (data.reason === 'conflict') send('list');
+        }
+      }
+      return { receive, disconnect() {
+        saving = null;
+        el('add').disabled = true;
+        el('save').disabled = false;
+        el('list').replaceChildren();
+        el('sync').textContent = 'En attente de connexion';
+      } };
+    })();
     function switchTab(tabId, btnEl) {
       triggerHaptic(20);
       document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
@@ -1117,13 +1398,17 @@
         dataConn.send({ type: 'video', action: 'list' });
         dataConn.send({ type: 'video', action: 'getAudioOutput' });
         dataConn.send({ type: 'philips_tv', action: 'status' });
+        dataConn.send({ type: 'reminder_request', action: 'list' });
         resumeMovieUpload();
       }
 
       conn.on('data', (data) => {
         if (conn !== dataConn || !data || typeof data !== 'object') return;
         if (!conn.callToken) return authenticate(data).catch(() => conn.close());
-        if (data.type === 'camera_status') {
+        if (data.type?.startsWith?.('reminder_')) return remindersUI.receive(data);
+        if (data.type === 'camera_ptz') {
+          if (cameraSession && cameraSession === data.session && cameraVideo.srcObject) showPtz(data.state);
+        } else if (data.type === 'camera_status') {
           if (!cameraSession || data.session !== cameraSession) return;
           const setupErrors = {
             missing: 'Fichier camera.json absent sur le serveur.',
@@ -1140,6 +1425,8 @@
             ? `Pas de code pour ${data.key}.`
             : (data.error === 'rm4_offline' ? 'RM4 hors ligne' : 'Échec IR');
           showToast(msg, 3500);
+        } else if (data.type === 'salon_notice') {
+          showToast(data.message, 5000);
         } else if (data.type === 'philips_status') {
           handlePhilipsReply(data);
         } else if (data.type === 'server_info') {
@@ -1176,6 +1463,8 @@
       conn.on('close', () => {
         if (conn !== dataConn) return;
         stopCamera('En attente de connexion', false);
+        remindersUI.disconnect();
+        updatePhilipsStatusText(null);
         if (movieUpload && !movieUpload.paused) {
           clearMovieUploadRequest(movieUpload);
           setMovieUploadStatus(`Connexion interrompue : reprise de ${movieUpload.file.name} à la reconnexion…`);
@@ -1373,7 +1662,71 @@
     const zoomControl = document.getElementById('imou-zoom');
     const cameraPlay = document.getElementById('imou-play');
     const cameraStop = document.getElementById('imou-stop');
-    let cameraSession = null;
+    const cameraTab = document.getElementById('tab-camera');
+    const cameraCard = cameraTab.querySelector('.card');
+    const windowButton = document.getElementById('imou-window');
+    const returnButton = document.getElementById('imou-return');
+    const pad = document.getElementById('ptz-pad');
+    const ptzNote = document.getElementById('ptz-note');
+    const retryPtz = document.getElementById('ptz-retry');
+    let cameraSession = null, cameraWindow = null, ptzTimer;
+
+    function showPtz(state) {
+      clearTimeout(ptzTimer);
+      const notes = { disabled: 'ONVIF désactivé', unsupported: 'Orientation non prise en charge',
+        busy: 'Caméra occupée', error: 'Commande ONVIF indisponible', inactive: 'Direct indisponible',
+        checking: 'Vérification ONVIF…' };
+      pad.hidden = !['continuous', 'relative'].includes(state);
+      ptzNote.textContent = notes[state] || '';
+      retryPtz.hidden = !['error', 'busy', 'inactive'].includes(state);
+      for (const button of pad.children) button.disabled = false;
+    }
+    function sendPtz(action) {
+      if (!cameraSession || !cameraVideo.srcObject || !dataConn?.open) return;
+      if (action === 'check') showPtz('checking');
+      for (const button of pad.children) button.disabled = true;
+      clearTimeout(ptzTimer);
+      ptzTimer = setTimeout(() => showPtz('error'), 25000);
+      dataConn.send({ type: 'camera_ptz', action, session: cameraSession });
+    }
+    for (const button of pad.children) button.onclick = () => sendPtz(button.dataset.move);
+    retryPtz.onclick = () => sendPtz('check');
+
+    // Déplacer les mêmes commandes conserve la session, le cadrage et le son.
+    function moveCameraPanel(target) {
+      const stream = cameraVideo.srcObject;
+      target.append(cameraCard);
+      returnButton.hidden = !cameraWindow;
+      windowButton.textContent = cameraWindow ? '↙ Retour à Bruno' : '↗ Fenêtre séparée';
+      if (stream) {
+        cameraVideo.srcObject = stream;
+        cameraVideo.play().catch(() => { cameraVideo.muted = true; syncCameraView(); });
+      }
+      syncCameraView();
+    }
+    function restorePanel() {
+      if (!cameraWindow) return;
+      cameraWindow = null;
+      moveCameraPanel(cameraTab);
+    }
+    returnButton.onclick = () => {
+      const child = cameraWindow;
+      restorePanel();
+      child?.close();
+    };
+    windowButton.onclick = () => {
+      if (cameraWindow) return returnButton.click();
+      const child = window.open('', '_blank', 'popup,width=1000,height=820,resizable=yes');
+      if (!child) return showToast('Autorisez les fenêtres pop-up pour Bruno.');
+      cameraWindow = child;
+      child.document.title = 'Caméra Imou · Bruno';
+      child.document.documentElement.lang = 'fr';
+      for (const style of document.querySelectorAll('style,meta[name=viewport]')) child.document.head.append(style.cloneNode(true));
+      child.document.body.className = 'detached';
+      child.addEventListener('pagehide', () => { if (child === cameraWindow) restorePanel(); }, { once: true });
+      moveCameraPanel(child.document.body);
+    };
+    window.addEventListener('pagehide', () => cameraWindow?.close());
     cameraPlay.onclick = () => {
       if (cameraSession || !dataConn?.open || !dataConn.callToken) return;
       cameraSession = crypto.randomUUID();
@@ -1398,7 +1751,7 @@
     let panX = 0, panY = 0, panStart;
 
     function syncCameraView() {
-      const inTab = document.getElementById('tab-camera').classList.contains('active');
+      const inTab = !!cameraWindow || cameraTab.classList.contains('active');
       const stream = cameraVideo.srcObject;
       cameraPreview(pinned && !inTab ? stream : null);
       if (!inTab && !pinned) cameraVideo.muted = true;
@@ -1413,6 +1766,7 @@
     }
 
     function clearCamera(message) {
+      showPtz(null);
       const old = cameraCall;
       cameraCall = null;
       old?.close();
@@ -1437,6 +1791,7 @@
         if (cameraCall !== call || cameraVideo.srcObject === stream) return;
         cameraVideo.srcObject = stream;
         cameraStatus.textContent = 'En direct';
+        sendPtz('check');
         stream.onaddtrack = syncCameraView;
         stream.onremovetrack = syncCameraView;
         stream.oninactive = lost;
@@ -1467,7 +1822,7 @@
       cameraVideo.style.transform = transform;
       floatingVideo.style.transform = transform;
       cameraView.classList.toggle('zoomed', scale > 1);
-      document.getElementById('imou-factor').textContent = scale.toLocaleString('fr') + '×';
+      cameraCard.querySelector('#imou-factor').textContent = scale.toLocaleString('fr') + '×';
     }
     zoomControl.oninput = zoomCamera;
     document.getElementById('imou-reset').onclick = () => {
@@ -1976,13 +2331,36 @@
           text = `✅ ${tv.name || 'TV Titan OS'} (${tv.host}) enregistrée`;
         } else if (tv.pairing) {
           text = `🔑 Code PIN affiché sur la TV (${tv.host}) : saisissez-le ci-dessous`;
+        } else if (tv.paired) {
+          text = 'TV enregistrée, connexion non confirmée.';
         } else if (tv.found) {
           text = `📺 ${tv.name || 'TV Titan OS'} trouvée (${tv.host}) — appairage nécessaire`;
         } else {
           text = `⚠️ TV Titan OS introuvable${tv.error ? ` : ${tv.error}` : ''}`;
         }
       }
-      if (salonEl) salonEl.textContent = text;
+      if (salonEl) {
+        const labels = { on: '🟢 TV allumée', standby: '🟠 TV en veille',
+          unreachable: '🔴 TV injoignable', unknown: '⚪ État indéterminé' };
+        const state = labels[tv?.power] || labels.unknown;
+        const estimated = tv?.powerSource === 'cast' ? ' (estimation Cast)' : '';
+        const checked = tv?.powerCheckedAt ? ' · ' + new Date(tv.powerCheckedAt).toLocaleTimeString('fr-FR') : '';
+        const badge = document.getElementById('tv-badge');
+        if (badge) {
+          badge.textContent = state.replace('TV ', '').replace('État indéterminé', 'Inconnu') + (estimated ? ' ≈' : '');
+          badge.title = state + estimated + checked;
+        }
+        salonEl.textContent = state + estimated + checked + (tv?.found && !tv.paired ? ' · TV à appairer' : '');
+        const diagnostic = document.getElementById('philips-checks');
+        const readings = tv?.powerChecks || [];
+        diagnostic.textContent = readings.length ? readings.map((reading, index) => {
+          const cast = reading.cast == null ? 'indéterminé' : reading.cast ? 'actif' : 'fermé';
+          const details = reading.reachable
+            ? `Alimentation ${reading.powerstate || '—'} · Écran ${reading.screenstate || '—'} · Cast ${cast}`
+            : 'TV injoignable';
+          return `Mesure ${index + 1} · ${details}`;
+        }).join('\n') : 'En attente du prochain contrôle.';
+      }
       if (settingsEl) settingsEl.textContent = text;
     }
 
