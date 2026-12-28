@@ -842,7 +842,11 @@
           <textarea id="rem-message" rows="3" maxlength="500" required placeholder="Écris ton message…"></textarea>
           <div class="rem-options">
             <label><input id="rem-say" type="checkbox" checked> Voix</label>
-            <label><input id="rem-tone" type="checkbox"> Bip</label>
+            <label style="flex:1;min-width:175px;padding:0"><select id="rem-tone" aria-label="Signal sonore">
+              <option value="">Sans sonnerie</option>
+              <option value="bell">🔔 Sonnette</option>
+              <option value="dog">🐕 Aboiements forts</option>
+            </select></label>
             <label><input id="rem-show" type="checkbox" checked> Texte</label>
           </div>
           <label id="rem-seconds-box">Durée d’affichage (secondes)<input id="rem-seconds" type="number" min="1" max="86400" value="30" required></label>
@@ -876,7 +880,11 @@
         <fieldset><legend>Comment prévenir Jacqueline ?</legend>
           <div class="rem-options">
             <label><input type="checkbox" id="rem-voice" checked> Voix</label>
-            <label><input type="checkbox" id="rem-beep"> Bip</label>
+            <label style="flex:1;min-width:175px;padding:0"><select id="rem-beep" aria-label="Signal sonore">
+              <option value="">Sans sonnerie</option>
+              <option value="bell">🔔 Sonnette</option>
+              <option value="dog">🐕 Aboiements forts</option>
+            </select></label>
             <label><input type="checkbox" id="rem-display" checked> Texte</label>
           </div>
         </fieldset>
@@ -1096,7 +1104,7 @@
           limit:mode === 'once' ? 1 : Number(el('limit').value),
           duration:Number(el('duration').value) || (el('display').checked ? 0 : 30),
           repeats:Number(el('count').value), interval:Number(el('gap').value),
-          voice:el('voice').checked, beep:el('beep').checked, display:el('display').checked, enabled:el('enabled').checked };
+          voice:el('voice').checked, beep:!!el('beep').value, sound:el('beep').value || undefined, display:el('display').checked, enabled:el('enabled').checked };
       }
       function preview() {
         const mode = el('mode').value;
@@ -1133,7 +1141,8 @@
           el('duration').value = item.duration ?? 30;
           el('count').value = item.repeats;
           el('gap').value = item.interval;
-          for (const key of ['enabled','voice','beep','display']) el(key).checked = item[key];
+          el('beep').value = item.beep ? item.sound || 'bell' : '';
+          for (const key of ['enabled','voice','display']) el(key).checked = item[key];
         }
         preview();
         form.scrollIntoView({block:'start'});
@@ -1171,7 +1180,7 @@
           el('color').value = item.color;
           el('message').value = item.text;
           el('say').checked = item.voice;
-          el('tone').checked = item.beep;
+          el('tone').value = item.beep ? item.sound || 'bell' : '';
           el('show').checked = item.display;
           el('seconds').value = item.duration;
         }
@@ -1195,7 +1204,7 @@
         event.preventDefault();
         const item = { id:buttonItem?.id, version:buttonItem?.version,
           label:el('label').value.trim(), color:el('color').value, text:el('message').value.trim(),
-          display:el('show').checked, voice:el('say').checked, beep:el('tone').checked,
+          display:el('show').checked, voice:el('say').checked, beep:!!el('tone').value, sound:el('tone').value || undefined,
           duration:Number(el('seconds').value) || 30 };
         if ((!directMode && !item.label) || !item.text || !(item.display || item.voice || item.beep)) {
           el('feedback').textContent = 'Complète les champs et choisis au moins un signal.';
@@ -1248,7 +1257,7 @@
           }
           line('div', item.upcoming ? format(item.upcoming) : item.enabled ? 'Terminé' : 'Désactivé', 'next');
           line('strong', item.text);
-          const signals = [item.beep && 'Bip', item.voice && 'Voix', item.display && 'Texte ' + (item.duration ?? 30) + ' s'].filter(Boolean);
+          const signals = [item.beep && (item.sound === 'dog' ? 'Aboiements forts' : 'Sonnette'), item.voice && 'Voix', item.display && 'Texte ' + (item.duration ?? 30) + ' s'].filter(Boolean);
           const freq = item.days.length === 7 ? item.limit === 1 ? item.start.split('-').reverse().join('/') : 'Tous les jours'
             : week.filter(d => item.days.includes(d)).map(d => weekdays[d]).join(', ');
           line('p', [freq, item.times[0], item.limit && item.limit !== 1 && item.limit + ' dates',
@@ -1277,25 +1286,30 @@
         if (sound.state !== 'running') sound.resume().catch(() => {});
       }
       document.addEventListener('pointerdown', unlock);
-      function fire(data) {
+      async function fire(data) {
         if (data.display) {
           const note = document.createElement('div');
           note.textContent = data.text;
           el('alerts').append(note);
           setTimeout(() => note.remove(), (data.duration ?? 30) * 1000);
         }
+        if (data.beep && data.audio && sound?.state === 'running') {
+          try {
+            const bytes = Uint8Array.from(atob(data.audio), c => c.charCodeAt(0));
+            const clip = sound.createBufferSource();
+            clip.buffer = await sound.decodeAudioData(bytes.buffer);
+            clip.connect(sound.destination);
+            await new Promise(resolve => {
+              clip.onended = resolve;
+              clip.start();
+              setTimeout(resolve, 4200);
+            });
+          } catch { showToast('Lecture du signal sonore impossible.'); }
+        }
         if (data.voice && window.speechSynthesis) {
           const speech = new SpeechSynthesisUtterance(data.text);
           speech.lang = 'fr-FR';
-          setTimeout(() => speechSynthesis.speak(speech), data.beep ? 500 : 0);
-        }
-        if (data.beep && sound?.state === 'running') {
-          const tone = sound.createOscillator(), volume = sound.createGain();
-          tone.frequency.value = 740;
-          volume.gain.value = 0.18;
-          tone.connect(volume).connect(sound.destination);
-          tone.start();
-          tone.stop(sound.currentTime + 0.35);
+          speechSynthesis.speak(speech);
         }
       }
       function receive(data) {
