@@ -102,12 +102,6 @@
     #rename-dialog::backdrop {background:#0b1939a8}
     #rename-dialog .row {flex-wrap:wrap;margin-top:16px}
     #rename-error {color:var(--danger-color)}
-    #video-file-list {container-type:inline-size}
-    @container (max-width:440px) {
-      #video-file-list>div {flex-wrap:wrap;background:#f6f8fb;padding:8px;border-radius:16px}
-      #video-file-list>div .btn:first-child {flex:1 0 100%}
-      #video-file-list>div .btn:not(:first-child) {flex:1;justify-content:center}
-    }
     #movie-storage {font-size:13px;font-weight:650;color:#086657;background:#ddf6ee;padding:6px 10px;border-radius:20px;white-space:nowrap}
     #movie-link-form {margin:16px 0;padding:14px;background:#eef3f8;border-radius:16px}
     #movie-link-form label {margin:0 0 9px}
@@ -474,6 +468,73 @@
     #rem-submit {width:100%}
     #rem-tools {margin-top:12px}
     #rem-feedback {color:var(--danger-color)}
+    /* Explorateur de films */
+    body:has(#tab-media.active #films:not([hidden])) :is(.main-container,.app-header) {max-width:none}
+    #tab-media.active:has(#films:not([hidden])) {grid-template-columns:100%}
+    #tab-media:has(#films:not([hidden])) .player {position:static;grid-row:1}
+    @media(min-width:941px) {
+      #tab-media:has(#films:not([hidden])) .player {
+        display:grid;grid-template-columns:minmax(0,1.3fr) minmax(310px,1fr);align-items:center;column-gap:26px;padding:18px 26px}
+      #tab-media:has(#films:not([hidden])) .player>* {grid-column:1}
+      #tab-media:has(#films:not([hidden])) .player h2 {margin:0;color:var(--mint);font-size:14px}
+      #tab-media:has(#films:not([hidden])) .player #media-title {margin:5px 0}
+      #tab-media:has(#films:not([hidden])) .player .transport {grid-column:2;grid-row:1 / 4;margin:0}
+      #tab-media:has(#films:not([hidden])) .player #audio-settings {grid-column:2;grid-row:4 / 6;margin:0}
+      #tab-media:has(#films:not([hidden])) .player #audio-settings[open] {grid-column:1 / -1;grid-row:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+      #films #movie-link-form textarea {flex:1 1 300px;height:60px}
+    }
+    .film-tools,.film-path,.film-switch {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .film-tools {margin-top:16px}
+    .movie-heading {justify-content:flex-start}
+    .movie-heading .btn {margin-left:auto}
+    #films #movie-link-form .btn {flex:0 0 auto}
+    @media(max-width:940px){#films #movie-link-form .btn {width:100%}}
+    .film-tools .btn,.film-tools select {min-height:44px;font-size:14px;padding:9px 12px}
+    .film-tools select {width:auto;flex:0 1 auto}
+    #movie-filter {flex:1 1 190px;min-height:44px;font-size:15px}
+    .film-switch {gap:3px;background:#edf1f6;padding:3px;border-radius:12px}
+    .film-switch button {min-height:38px;border-radius:10px;padding:6px 12px;font-size:14px}
+    .film-switch [aria-pressed=true] {background:white;color:var(--accent-color);box-shadow:0 1px 5px #15213720}
+    .film-path {margin-top:14px;gap:3px;color:var(--muted)}
+    .film-path button {min-height:40px;padding:6px 9px;border-radius:9px;overflow-wrap:anywhere;font-size:14px;color:var(--accent-color)}
+    .film-path [aria-current] {background:#e2f6f1;color:#15493f}
+    #video-file-list {min-height:145px;align-content:start;padding-bottom:42px;border-top:1px solid var(--line);margin-top:8px;padding-top:10px;gap:5px}
+    #video-file-list.icons {grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:12px}
+    .film-item {display:flex;align-items:center;min-width:0;border:1px solid transparent;border-radius:14px;background:#f7f9fb;padding:4px;gap:4px}
+    .film-item:hover,.film-item:focus-within {border-color:#b4d7dc;background:#eff7f8}
+    .film-item.playing {background:#d6f7ee;border-color:#76d6c1}
+    .film-main {display:flex;align-items:center;flex:1;min-width:0;gap:14px;text-align:left;padding:8px 12px;font-size:15px;overflow-wrap:anywhere}
+    .film-main span {min-width:0}
+    .film-main small {display:block;color:#57677c;font-weight:450;margin-top:3px}
+    .film-item svg {width:40px;height:34px;flex:none}
+    .film-item .film-action {min-width:44px;min-height:44px;border-radius:10px;font-size:18px;color:#24516a}
+    .film-item .film-action:hover {background:#d9ebe9}
+    .film-item .film-action.play {background:#077665;color:white;font-size:14px}
+    .icons .film-item {position:relative;flex-direction:column;align-items:stretch}
+    .icons .film-main {flex-direction:column;text-align:center;padding:18px 8px 12px;gap:10px}
+    .icons .film-main svg {width:78px;height:65px}
+    .icons .more {position:absolute;right:0;top:0}
+    .icons .quick {display:none}
+    #video-file-list .empty {grid-column:1/-1;text-align:center;margin:24px;color:var(--muted)}
+    #film-menu {position:fixed;inset:auto;margin:0;width:min(295px,94vw);max-height:88dvh;overflow:auto;padding:8px;border:1px solid var(--line);background:white;border-radius:18px;color:var(--ink);box-shadow:0 12px 50px #122b5140}
+    #film-menu::backdrop {background:transparent}
+    #film-menu strong {display:block;padding:10px 12px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+    #film-menu button {border-radius:10px;width:100%;display:block;padding:10px 12px;min-height:44px;text-align:left;font-size:15px}
+    #film-menu button:hover,#film-menu button:focus-visible {background:#e5f6f2}
+    #film-menu .danger {color:var(--danger-color)}
+    .film-drop {outline:3px dashed var(--accent-color);outline-offset:-3px;background:#dbfaf0!important}
+    @media(max-width:740px),(pointer:coarse) {
+      .film-item .quick {display:none}
+      #film-menu {width:100%;max-width:none;bottom:0;left:0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0}
+      #film-menu::backdrop {background:#0b193964}
+      #film-menu button {min-height:50px}
+      #video-file-list.icons {grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr));gap:8px}
+      .film-main {padding:8px;gap:9px;font-size:14px}
+      .icons .film-main svg {width:62px}
+      .film-tools>* {flex-grow:1}
+      .film-switch button {flex:1}
+      #movie-filter {flex-basis:100%}
+    }
   </style>
 </head>
 
@@ -767,7 +828,22 @@
             <input type="file" id="movie-upload-input" aria-label="Choisir les films" multiple accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,video/x-matroska,.mkv">
             <button onclick="uploadMovie()" class="btn btn-accent">Envoyer ou reprendre</button>
           </details>
-          <input type="search" id="movie-filter" placeholder="Rechercher un film…" aria-label="Rechercher dans les films" oninput="renderVideoList(knownVideos)">
+          <div class="film-tools">
+            <input type="search" id="movie-filter" placeholder="Rechercher un film ou un dossier" aria-label="Rechercher un film ou un dossier" oninput="renderVideoList(knownVideos)">
+            <button type="button" class="btn" id="film-create">＋ Nouveau dossier</button>
+            <button type="button" class="btn" id="film-import">Importer un dossier</button>
+            <input type="file" id="folder-upload" webkitdirectory multiple hidden>
+            <select id="film-sort" aria-label="Trier la bibliothèque">
+              <option value="recent">Plus récents</option>
+              <option value="name">Nom · A à Z</option>
+            </select>
+            <div class="film-switch" role="group" aria-label="Affichage">
+              <button id="film-list" aria-pressed="true">☰ Liste</button>
+              <button id="film-icons" aria-pressed="false">▦ Icônes</button>
+            </div>
+          </div>
+          <nav class="film-path" id="film-path" aria-label="Emplacement des films"></nav>
+          <dialog id="film-menu" aria-label="Actions de la bibliothèque"></dialog>
           <dialog id="rename-dialog" class="card" aria-labelledby="rename-heading">
             <form id="rename-form">
               <h2 id="rename-heading">Renommer le film</h2>
@@ -1008,6 +1084,7 @@
     let movieUpload = null;
     let movieUploadQueue = [];
     const MOVIE_CHUNK_SIZE = 256 * 1024;
+    let currentFolder = '';
     const MOVIE_ACK_TIMEOUT = 45000;
     let peer = null;
     let dataConn = null;
@@ -1085,7 +1162,7 @@
 
     const audioLayout = matchMedia('(min-width: 741px)');
     function adjustPlayer() {
-      document.getElementById('audio-settings').open = audioLayout.matches;
+      document.getElementById('audio-settings').open = audioLayout.matches && document.getElementById('films').hidden;
     }
     audioLayout.addEventListener('change', adjustPlayer);
     adjustPlayer();
@@ -1107,6 +1184,7 @@
         source.setAttribute('aria-pressed', source === button);
         document.getElementById(source.getAttribute('aria-controls')).hidden = source !== button;
       }
+      adjustPlayer();
     }));
 
     function updateQueueCount() {
@@ -1691,13 +1769,19 @@
           renderPlaylist(data.playlist, data.currentIndex);
         } else if (data.type === 'movie_playlist_state') {
           renderMoviePlaylist(data.playlist, data.currentIndex);
+        } else if (data.type === 'movie_folder_reply') {
+          if (renameRequest && data.requestId === renameRequest) finishRename(data.error);
+          else if (data.error) showToast(data.error);
         } else if (data.type === 'movie_rename_reply') {
           if (data.requestId === renameRequest) finishRename(data.error);
         } else if (data.type === 'movie_download_reply') {
           downloadReply(data);
         } else if (data.type === 'movie_downloads' || data.type === 'movie_list') {
           renderDownloads(data);
-          if (data.type === 'movie_list') renderVideoList(data.videos);
+          if (data.type === 'movie_list') {
+            filmFolders = data.folders || [];
+            renderVideoList(data.videos);
+          }
         } else if (data.type === 'movie_list_error') {
           showToast(data.error || "Impossible de charger les films.");
         } else if (data.type?.startsWith?.('movie_upload_')) {
@@ -2736,8 +2820,19 @@
     const renameTitle = document.getElementById('rename-title');
     const renameError = document.getElementById('rename-error');
     const renameSave = document.getElementById('rename-save');
-    let renameVideo, renameRequest, renameTimer;
+    let renameVideo, renameRequest, renameTimer, folderEdit;
+    function openFolderEditor(folder) {
+      folderEdit = folder ? { action:'rename', id:folder.id } : { action:'create', parent:currentFolder };
+      document.getElementById('rename-heading').textContent = folder ? 'Renommer le dossier' : 'Nouveau dossier';
+      renameTitle.value = folder?.name || '';
+      renameError.textContent = '';
+      renameDialog.showModal();
+      renameTitle.focus();
+      renameTitle.select();
+    }
     function openRename(video) {
+      folderEdit = null;
+      document.getElementById('rename-heading').textContent = 'Renommer le film';
       renameVideo = video;
       renameTitle.value = video.name === video.fileName
         ? video.name.replace(/(?: \[[\w-]{11}\])?\.[^.]+$/, '') : video.name;
@@ -2753,7 +2848,7 @@
       document.getElementById('movie-filter').value = '';
       renderVideoList(knownVideos);
       renameDialog.close();
-      showToast('Film renommé');
+      showToast(folderEdit ? (folderEdit.action === 'create' ? 'Dossier créé' : 'Dossier renommé') : 'Film renommé');
     }
     document.getElementById('rename-cancel').onclick = () => renameDialog.close();
     renameDialog.onclose = () => {
@@ -2769,63 +2864,255 @@
       renameRequest = crypto.randomUUID();
       renameSave.disabled = true;
       renameTimer = setTimeout(() => finishRename('Pas de réponse. Actualise la liste des films.'), 20000);
+      if (folderEdit) return dataConn.send({ type:'movie_folder', ...folderEdit, name:title, requestId:renameRequest });
       dataConn.send({ type:'movie_rename', src:renameVideo.src, previous:renameVideo.name, title, requestId:renameRequest });
     };
 
+    const filmList = document.getElementById('video-file-list');
+    const filmPath = document.getElementById('film-path');
+    const filmMenu = document.getElementById('film-menu');
+    const filmQuery = document.getElementById('movie-filter');
+    const filmSort = document.getElementById('film-sort');
+    const folderPicker = document.getElementById('folder-upload');
+    const touchFilms = matchMedia('(max-width:740px), (pointer:coarse)');
+    let filmFolders = [], filmDrag = null;
+    filmSort.value = localStorage.getItem('films-sort') === 'name' ? 'name' : 'recent';
+    filmSort.onchange = () => {
+      localStorage.setItem('films-sort',filmSort.value);
+      renderVideoList(knownVideos);
+    };
+    function setFilmView(mode) {
+      filmList.classList.toggle('icons', mode === 'icons');
+      for (const id of ['list','icons']) {
+        const button = document.getElementById('film-' + id);
+        button.setAttribute('aria-pressed',String(mode === id));
+        button.onclick = () => {
+          localStorage.setItem('films-display',id);
+          setFilmView(id);
+        };
+      }
+    }
+    setFilmView(localStorage.getItem('films-display') === 'icons' ? 'icons' : 'list');
+    document.getElementById('film-create').onclick = () => openFolderEditor();
+    document.getElementById('film-import').onclick = () => folderPicker.click();
+    folderPicker.onchange = () => {
+      const imports = Array.from(folderPicker.files, file => ({
+        file, dirs:file.webkitRelativePath.split('/').slice(0,-1)
+      }));
+      folderPicker.value = '';
+      importMovies(imports,currentFolder);
+    };
+    function importMovies(imports,parent) {
+      const movies = imports.filter(({file}) => /\.(mp4|webm|ogg|mov|m4v|mkv)$/i.test(file.name) && file.size);
+      if (!movies.length) return showToast('Aucun film compatible dans ce dossier.');
+      if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+      if (movieUpload || movieUploadQueue.length) return showToast('Un envoi est déjà en cours.');
+      movieUploadQueue = movies.map(({file,dirs}) => ({file,location:{parent, dirs}}));
+      startNextMovieUpload();
+    }
+    function visitFolder(id) {
+      currentFolder = id;
+      filmQuery.value = '';
+      renderVideoList(knownVideos);
+    }
+    function folderCommand(command) {
+      if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+      dataConn.send({type:'movie_folder',...command,requestId:crypto.randomUUID()});
+    }
+    const queueFilm = film => sendVideoCmd('movieQueueAdd',{src:film.src,title:film.name});
+    function showFilmMenu(event, item) {
+      event.preventDefault();
+      event.stopPropagation();
+      filmMenu.replaceChildren();
+      const heading = document.createElement('strong');
+      heading.textContent = item?.name || 'Mes films';
+      filmMenu.append(heading);
+      function action(label,fn,cls='') {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.className = cls;
+        button.onclick = () => { filmMenu.close(); fn(); };
+        filmMenu.append(button);
+      }
+      if (item?.src) {
+        action('▶  Lire', () => playRemoteVideo(item.src,item.name));
+        action('＋  Ajouter à la playlist', () => queueFilm(item));
+        action('Renommer le film', () => openRename(item));
+        action('Supprimer le film', () => deleteMovie(item), 'danger');
+      } else if (item) {
+        action('Ouvrir', () => visitFolder(item.id));
+        action('Renommer le dossier', () => openFolderEditor(item));
+        action('Supprimer le dossier vide', () => {
+          if (confirm('Supprimer « ' + item.name + ' » ?')) folderCommand({action:'remove',id:item.id});
+        },'danger');
+      }
+      action('Nouveau dossier', () => openFolderEditor());
+      if (!item) action('Importer un dossier', () => folderPicker.click());
+      if (touchFilms.matches) action('Fermer', () => {});
+      filmMenu.style.left = filmMenu.style.top = '';
+      filmMenu.showModal();
+      if (!touchFilms.matches) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = event.clientX || rect.left;
+        const y = event.clientY || rect.bottom;
+        filmMenu.style.left = Math.max(6,Math.min(x,innerWidth-filmMenu.offsetWidth-8)) + 'px';
+        filmMenu.style.top = Math.max(6,Math.min(y,innerHeight-filmMenu.offsetHeight-8)) + 'px';
+      }
+    }
+    filmMenu.onclick = e => { if (e.target === filmMenu) filmMenu.close(); };
+    filmList.oncontextmenu = event => showFilmMenu(event,null);
+    document.getElementById('films').oncontextmenu = event => {
+      if (!event.target.closest('input,textarea,button,select,dialog,summary')) showFilmMenu(event,null);
+    };
+
+    // Les entrées fournies par le navigateur sont lues par lots, y compris les sous-dossiers.
+    async function readDropped(entry, dirs, out) {
+      if (entry.isFile) {
+        const file = await new Promise((ok,fail) => entry.file(ok,fail));
+        out.push({file,dirs});
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        while (true) {
+          const batch = await new Promise((ok,fail) => reader.readEntries(ok,fail));
+          if (!batch.length) break;
+          for (const child of batch) await readDropped(child,[...dirs,entry.name],out);
+        }
+      }
+    }
+    function dropTarget(node, parent) {
+      node.ondragover = event => {
+        if (touchFilms.matches || (!filmDrag && !event.dataTransfer.types.includes('Files'))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = filmDrag ? 'move' : 'copy';
+        node.classList.add('film-drop');
+      };
+      node.ondragleave = event => {
+        if (!node.contains(event.relatedTarget)) node.classList.remove('film-drop');
+      };
+      node.ondrop = async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        node.classList.remove('film-drop');
+        if (touchFilms.matches) return;
+        const target = parent ?? currentFolder;
+        if (filmDrag) {
+          const item = filmDrag;
+          filmDrag = null;
+          if ((item.parent || '') === target || item.id === target) return;
+          folderCommand(item.src ? {action:'moveMovie',src:item.src,parent:target}
+            : {action:'moveFolder',id:item.id,parent:target});
+          return;
+        }
+        try {
+          const entries = Array.from(event.dataTransfer.items,i => i.webkitGetAsEntry?.()).filter(Boolean);
+          const imports = [];
+          if (entries.length) for (const entry of entries) await readDropped(entry,[],imports);
+          else for (const file of event.dataTransfer.files) imports.push({file,dirs:[]});
+          importMovies(imports,target);
+        } catch { showToast('Impossible de lire ce dossier. Utilise « Importer un dossier ».'); }
+      };
+    }
+    dropTarget(filmList);
+    const filmArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><rect x="2" y="4" width="60" height="44" rx="8" fill="#203653"/><rect x="6" y="10" width="52" height="32" rx="4" fill="#32758a"/><path d="M26 16v20l17-10z" fill="#dcfff2"/><path stroke="#bce6ed" stroke-width="2.5" stroke-dasharray="5 4" d="M11 7h44M11 45h44"/></svg>';
+    const folderArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><path fill="#dc952d" d="M2 9Q2 4 7 4h16l8 7h26q5 0 5 5v27q0 5-5 5H7q-5 0-5-5Z"/><rect x="7" y="15" width="50" height="26" rx="3" fill="#fff3cd"/><rect x="2" y="19" width="60" height="30" rx="5" fill="#ffca55"/></svg>';
     function renderVideoList(videos) {
       knownVideos = videos || [];
-      const list = document.getElementById('video-file-list');
-      if (!list) return;
-      if (!knownVideos.length) {
-        list.innerHTML = '<p class="hint">Aucun film enregistré.</p>';
-        return;
+      const folders = new Map(filmFolders.map(f => [f.id,f]));
+      if (!folders.has(currentFolder)) currentFolder = '';
+      const chain = [];
+      for (let folder = folders.get(currentFolder); folder; folder = folders.get(folder.parent)) chain.unshift(folder);
+      filmPath.replaceChildren();
+      for (const folder of [{id:'',name:'Mes films'},...chain]) {
+        const crumb = document.createElement('button');
+        crumb.textContent = folder.name;
+        if (folder.id === currentFolder) crumb.setAttribute('aria-current','page');
+        crumb.onclick = () => visitFolder(folder.id);
+        dropTarget(crumb,folder.id);
+        if (folder.id) filmPath.append('›');
+        filmPath.append(crumb);
       }
-      list.replaceChildren();
-      const query = document.getElementById('movie-filter').value.trim().toLocaleLowerCase('fr');
-      const matches = knownVideos.filter(video => video.name.toLocaleLowerCase('fr').includes(query));
-      if (!matches.length) list.textContent = 'Aucun film ne correspond à la recherche.';
-      matches.forEach((video) => {
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex; gap:6px;';
-
-        const titleButton = document.createElement('button');
-        titleButton.className = `btn${video.src === lastVideoSrc ? ' btn-accent' : ''}`;
-        titleButton.style.justifyContent = 'flex-start';
-        const duration = Number(video.duration);
-        titleButton.textContent = duration > 0 ? `${video.name} · ${formatDuration(duration)}` : video.name;
-        const play = () => playRemoteVideo(video.src, video.name);
-        titleButton.addEventListener('click', play);
-
-        const playButton = document.createElement('button');
-        playButton.className = 'btn btn-accent';
-        playButton.textContent = '▶';
-        playButton.title = `Lire ${video.name}`;
-        playButton.setAttribute('aria-label', playButton.title);
-        playButton.addEventListener('click', play);
-
-        const deleteButton = document.createElement('button');
-        deleteButton.className = 'btn btn-power';
-        deleteButton.textContent = '🗑️';
-        deleteButton.setAttribute('aria-label', `Supprimer ${video.name}`);
-        deleteButton.addEventListener('click', () => deleteMovie(video));
-
-        const addButton = document.createElement('button');
-        addButton.className = 'btn';
-        addButton.textContent = '+';
-        addButton.title = 'Ajouter à la liste « À suivre »';
-        addButton.setAttribute('aria-label', `Ajouter ${video.name} à la playlist`);
-        addButton.addEventListener('click', () => sendVideoCmd('movieQueueAdd', { src: video.src, title: video.name }));
-
-        const renameButton = document.createElement('button');
-        renameButton.className = 'btn';
-        renameButton.textContent = '✏️';
-        renameButton.title = 'Renommer';
-        renameButton.setAttribute('aria-label', 'Renommer ' + video.name);
-        renameButton.onclick = () => openRename(video);
-        row.append(titleButton, playButton, addButton, renameButton, deleteButton);
-        list.appendChild(row);
+      const query = filmQuery.value.trim().toLocaleLowerCase('fr');
+      const contents = [...filmFolders,...knownVideos];
+      const counts = new Map();
+      for (const item of contents) counts.set(item.parent,(counts.get(item.parent)||0)+1);
+      const matches = contents.filter(item => query ? item.name.toLocaleLowerCase('fr').includes(query)
+        : (item.parent || '') === currentFolder);
+      matches.sort((a,b) => {
+        const group = Number(!!a.src)-Number(!!b.src);
+        if (group) return group;
+        if (filmSort.value === 'recent') {
+          const delta = (b.addedAt || Date.parse(b.modifiedAt)) - (a.addedAt || Date.parse(a.modifiedAt));
+          if (delta) return delta;
+        }
+        return a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'});
       });
+      filmList.replaceChildren();
+      if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = query ? 'Aucun résultat dans la bibliothèque.' :
+          touchFilms.matches ? 'Ce dossier est vide.' : 'Dépose des films ou un dossier ici.';
+        filmList.append(empty);
+      }
+      for (const item of matches) {
+        const row = document.createElement('article');
+        row.className = 'film-item';
+        if (item.src && item.src === lastVideoSrc) row.classList.add('playing');
+        row.oncontextmenu = e => showFilmMenu(e,item);
+        row.draggable = !touchFilms.matches;
+        row.onclick = event => {
+          if (event.target === row) showFilmMenu(event,item);
+        };
+        row.ondragstart = e => {
+          if (touchFilms.matches) return e.preventDefault();
+          filmDrag = item;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain',item.name);
+        };
+        row.ondragend = () => {
+          filmDrag = null;
+          document.querySelectorAll('.film-drop').forEach(n => n.classList.remove('film-drop'));
+        };
+        if (!item.src) dropTarget(row,item.id);
+        const main = document.createElement('button');
+        main.className = 'film-main';
+        main.innerHTML = item.src ? filmArt : folderArt;
+        const caption = document.createElement('span');
+        caption.textContent = item.name;
+        const meta = document.createElement('small');
+        const count = counts.get(item.id) || 0;
+        const detail = item.src ? [item.duration > 0 && formatDuration(item.duration),
+          item.size && (item.size / 1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mo']
+          : [count+' élément'+(count===1?'':'s')];
+        if (query) detail.push(folders.get(item.parent)?.name || 'Mes films');
+        meta.textContent = detail.filter(Boolean).join(' · ');
+        caption.append(meta);
+        main.append(caption);
+        main.onclick = event => {
+          if (!item.src) return visitFolder(item.id);
+          if (touchFilms.matches) return showFilmMenu(event,item);
+          playRemoteVideo(item.src,item.name);
+        };
+        row.append(main);
+        function control(icon,label,fn,cls) {
+          const button = document.createElement('button');
+          button.className = 'film-action ' + cls;
+          button.textContent = icon;
+          button.title = label;
+          button.setAttribute('aria-label',label + ' · ' + item.name);
+          button.onclick = fn;
+          row.append(button);
+        }
+        if (item.src) {
+          control('▶','Lire',()=>playRemoteVideo(item.src,item.name),'quick play');
+          control('+','Ajouter à la playlist',()=>queueFilm(item),'quick');
+        }
+        control('•••','Actions',e=>showFilmMenu(e,item),'more');
+        filmList.append(row);
+      }
     }
+    touchFilms.addEventListener('change',()=>renderVideoList(knownVideos));
 
     function renderMoviePlaylist(playlist, currentIndex) {
       const list = document.getElementById('movie-playlist-list');
@@ -2974,7 +3261,7 @@
         return;
       }
 
-      movieUploadQueue = files;
+      movieUploadQueue = files.map(file => ({file, location:currentFolder ? {parent:currentFolder, dirs:[]} : undefined}));
       startNextMovieUpload();
     }
 
@@ -2986,9 +3273,9 @@
         return;
       }
 
-      const file = movieUploadQueue.shift();
+      const {file,location} = movieUploadQueue.shift();
       const uploadId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      movieUpload = { uploadId, file, offset: 0, sequence: 0, retries: 0 };
+      movieUpload = { uploadId, file, location, offset: 0, sequence: 0, retries: 0 };
       resumeMovieUpload();
     }
 
@@ -3049,6 +3336,7 @@
       sendMovieUploadRequest(upload, {
         type: 'movie_upload_start',
         name: upload.file.name,
+        location: upload.location,
         size: upload.file.size
       }, 'movie_upload_ready');
     }
