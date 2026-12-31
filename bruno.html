@@ -890,10 +890,22 @@
         </div>
         <div id="queues" hidden>
           <h2>File de films</h2>
+          <label for="movies-repeat">🔁 Lecture en boucle</label>
+          <select id="movies-repeat" style="margin-bottom:12px" onchange="if (!sendVideoCmd('setRepeat',{queue:'movies',mode:this.value})) this.value=this.dataset.mode || 'off'">
+            <option value="off">Désactivée</option>
+            <option value="all">Toute la playlist</option>
+            <option value="one">Le film en cours</option>
+          </select>
           <div class="grid-row"><button class="btn btn-accent" onclick="sendVideoCmd('movieQueuePlay')">Lire les films</button>
           <button class="btn btn-power" onclick="if(confirm('Vider la file de films ?')) sendVideoCmd('movieQueueClear')">Vider</button></div>
           <div id="movie-playlist-list" class="hint">Ajoutez des films avec le bouton +.</div>
           <h2>File YouTube</h2>
+          <label for="youtube-repeat">🔁 Lecture en boucle</label>
+          <select id="youtube-repeat" style="margin-bottom:12px" onchange="if (!sendVideoCmd('setRepeat',{queue:'youtube',mode:this.value})) this.value=this.dataset.mode || 'off'">
+            <option value="off">Désactivée</option>
+            <option value="all">Toute la playlist</option>
+            <option value="one">Le titre en cours</option>
+          </select>
           <div class="grid-row"><button class="btn btn-accent" onclick="sendVideoCmd('playPlaylistNow')">Lire</button>
           <button class="btn" onclick="sendVideoCmd('nextTrack')">Suivant</button>
           <button class="btn btn-power" onclick="if(confirm('Vider la file YouTube ?')) sendVideoCmd('clearPlaylist')">Vider</button></div>
@@ -1794,8 +1806,12 @@
           document.getElementById('cancel-youtube-download-btn').style.display = 'none';
           showToast(data.error || "Échec du téléchargement YouTube.");
         } else if (data.type === 'playlist_state') {
+          const repeat = document.getElementById('youtube-repeat');
+          repeat.value = repeat.dataset.mode = data.repeat || 'off';
           renderPlaylist(data.playlist, data.currentIndex);
         } else if (data.type === 'movie_playlist_state') {
+          const repeat = document.getElementById('movies-repeat');
+          repeat.value = repeat.dataset.mode = data.repeat || 'off';
           renderMoviePlaylist(data.playlist, data.currentIndex);
         } else if (data.type === 'movie_folder_reply') {
           if (renameRequest && data.requestId === renameRequest) finishRename(data.error);
@@ -3012,7 +3028,7 @@
       if (folderPicker.files.length) uploadMovie(folderPicker);
       folderPicker.value = '';
     };
-    function importMovies(imports,parent) {
+    function importMovies(imports) {
       const movies = imports.filter(({file}) => /\.(mp4|webm|ogg|mov|m4v|mkv)$/i.test(file.name) && file.size);
       if (!movies.length) return showToast('Aucun film compatible dans ce dossier.');
       if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
@@ -3025,7 +3041,7 @@
         count: movies.length, completed: 0, saved: 0,
         total: movies.reduce((sum, entry) => sum + entry.file.size, 0)
       };
-      movieUploadQueue = movies.map(({file,dirs}) => ({file,location:{parent, dirs}}));
+      movieUploadQueue = movies.map(({file,dirs}) => ({file,location:{parent:'', dirs}}));
       startNextMovieUpload();
     }
     function visitFolder(id) {
@@ -3038,6 +3054,37 @@
       dataConn.send({type:'movie_folder',...command,requestId:crypto.randomUUID()});
     }
     const queueFilm = film => sendVideoCmd('movieQueueAdd',{src:film.src,title:film.name});
+    function compareFilms(a,b) {
+        const group = Number(!!a.src)-Number(!!b.src);
+        if (group) return group;
+        if (filmSort.value === 'recent') {
+          const delta = (b.addedAt || Date.parse(b.modifiedAt)) - (a.addedAt || Date.parse(a.modifiedAt));
+          if (delta) return delta;
+        }
+        return a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'});
+    }
+    function queueFolder(folder) {
+      const children = new Map();
+      for (const item of [...filmFolders, ...knownVideos]) {
+        if (!children.has(item.parent)) children.set(item.parent, []);
+        children.get(item.parent).push(item);
+      }
+      const movies = [];
+      const visited = new Set();
+      function collect(id) {
+        if (visited.has(id)) return;
+        visited.add(id);
+        for (const item of (children.get(id) || []).sort(compareFilms)) {
+          if (item.src) movies.push({src:item.src, title:item.name});
+          else collect(item.id);
+        }
+      }
+      collect(folder.id);
+      if (!movies.length) return showToast('Aucun film dans ce dossier ou ses sous-dossiers.');
+      if (sendVideoCmd('movieQueueAddFolder', {movies})) {
+        showToast('Ajout à la playlist de ' + movies.length + (movies.length === 1 ? ' film' : ' films'));
+      }
+    }
     function showFilmMenu(event, item) {
       event.preventDefault();
       event.stopPropagation();
@@ -3059,6 +3106,7 @@
         action('Supprimer le film', () => deleteMovie(item), 'danger');
       } else if (item) {
         action('Ouvrir', () => visitFolder(item.id));
+        action('＋  Ajouter le dossier à la playlist', () => queueFolder(item));
         action('Renommer le dossier', () => openFolderEditor(item));
         action('Supprimer le dossier vide', () => {
           if (confirm('Supprimer « ' + item.name + ' » ?')) folderCommand({action:'remove',id:item.id});
@@ -3113,8 +3161,8 @@
         event.stopPropagation();
         node.classList.remove('film-drop');
         if (touchFilms.matches) return;
-        const target = parent ?? currentFolder;
         if (filmDrag) {
+          const target = parent ?? currentFolder;
           const item = filmDrag;
           filmDrag = null;
           if ((item.parent || '') === target || item.id === target) return;
@@ -3127,7 +3175,7 @@
           const imports = [];
           if (entries.length) for (const entry of entries) await readDropped(entry,[],imports);
           else for (const file of event.dataTransfer.files) imports.push({file,dirs:[]});
-          importMovies(imports,target);
+          importMovies(imports);
         } catch { showToast('Impossible de lire ce dossier. Utilise « Importer un dossier ».'); }
       };
     }
@@ -3156,15 +3204,7 @@
       for (const item of contents) counts.set(item.parent,(counts.get(item.parent)||0)+1);
       const matches = contents.filter(item => query ? item.name.toLocaleLowerCase('fr').includes(query)
         : (item.parent || '') === currentFolder);
-      matches.sort((a,b) => {
-        const group = Number(!!a.src)-Number(!!b.src);
-        if (group) return group;
-        if (filmSort.value === 'recent') {
-          const delta = (b.addedAt || Date.parse(b.modifiedAt)) - (a.addedAt || Date.parse(a.modifiedAt));
-          if (delta) return delta;
-        }
-        return a.name.localeCompare(b.name,'fr',{numeric:true,sensitivity:'base'});
-      });
+      matches.sort(compareFilms);
       filmList.replaceChildren();
       if (!matches.length) {
         const empty = document.createElement('p');
@@ -3387,10 +3427,10 @@
         if (imports.some(entry => !entry.dirs.length)) {
           return showToast('Le navigateur ne fournit pas le nom du dossier. Essaie le glisser-déposer sur PC.');
         }
-        return importMovies(imports,currentFolder);
+        return importMovies(imports);
       }
       document.getElementById('folder-progress').hidden = true;
-      movieUploadQueue = files.map(file => ({file, location:currentFolder ? {parent:currentFolder, dirs:[]} : undefined}));
+      movieUploadQueue = files.map(file => ({file}));
       startNextMovieUpload();
     }
 
