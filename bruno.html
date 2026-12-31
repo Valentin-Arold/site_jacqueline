@@ -212,6 +212,14 @@
       border-radius: 0 !important;
     }
 
+    #clock-view-btn { width: 100%; margin-top: 10px; background: #e0edff; color: #123961; }
+    #clock-view-btn[aria-pressed="true"] { background: #ad2935; color: white; }
+    #clock-view-info { text-align: center; margin-top: 8px; }
+    .receiving-only :is(#local-video, #visio-mic-btn, #visio-camera-btn, #visio-layout-btn, #call-btn) {
+      display: none !important;
+    }
+    #visio-container.receiving-only #remote-video { height: 100%; object-fit: contain; }
+
     /* Mode Incrustation (PIP par défaut) */
     .video-container.pip-mode #remote-video {
       width: 100%;
@@ -954,6 +962,8 @@
         </div>
 
         <button id="call-btn" onclick="startCall()" class="btn btn-call">📞 Lancer la Visio</button>
+        <button id="clock-view-btn" class="btn" aria-pressed="false" onclick="toggleClockView()">Voir la caméra</button>
+        <div id="clock-view-info" role="status">Voir et entendre Jacqueline · Ta caméra et ton micro restent coupés.</div>
       </div>
     </section>
 
@@ -1644,7 +1654,7 @@
       try { old?.destroy(); } catch {}
       scheduleRetry(18000);
       const current = peer = new Peer();
-      current.on('call', receiveCamera);
+      current.on('call', call => call.metadata?.type === 'clock_view' ? receiveClockView(call) : receiveCamera(call));
       current.on('open', () => {
         if (current !== peer) return;
         clearTimeout(retryTimer);
@@ -1732,6 +1742,7 @@
         if (conn !== dataConn || !data || typeof data !== 'object') return;
         if (!conn.callToken) return authenticate(data).catch(() => conn.close());
         conn.waitingSince = 0;
+        if (data.type === 'clock_view_status') return conn.clockViewStatus?.(data);
         if (data.type === 'clock_pong') return;
         if (data.type?.startsWith?.('reminder_')) return remindersUI.receive(data);
         if (data.type === 'camera_ptz') {
@@ -1803,6 +1814,7 @@
         clearTimeout(timer);
         if (conn !== dataConn || conn.failed) return;
         conn.failed = true;
+        conn.stopClockView?.();
         if (!conn.denied) dataConn = null;
         try { conn.close(); } catch {}
         stopCamera('En attente de connexion', false);
@@ -2216,6 +2228,79 @@
       startGesture();
     };
 
+    let clockView = null;
+    const viewButton = document.getElementById('clock-view-btn');
+    const viewInfo = document.getElementById('clock-view-info');
+    function toggleClockView() {
+      if (clockView) return clockView.stop();
+      if (activeMediaCall || viewButton.disabled) return;
+      const conn = dataConn;
+      if (!conn?.open || !conn.callToken) return showToast('Associez le téléphone avant le partage.');
+      const session = crypto.randomUUID();
+      const container = document.getElementById('visio-container');
+      const view = clockView = { session, conn, stop };
+      function stop(reason, notify = true) {
+        if (clockView !== view) return;
+        clockView = null;
+        clearTimeout(view.timer);
+        conn.stopClockView = conn.clockViewStatus = null;
+        container.parentElement.classList.remove('receiving-only');
+        container.classList.remove('receiving-only');
+        viewButton.setAttribute('aria-pressed', 'false');
+        viewButton.textContent = 'Voir la caméra';
+        viewInfo.textContent = reason || 'Partage terminé.';
+        document.getElementById('remote-video').srcObject = null;
+        syncMiniCall();
+        view.call?.close();
+        if (notify && conn.open) conn.send({ type: 'clock_view_stop', session });
+      }
+      conn.stopClockView = () => stop('Connexion interrompue.', false);
+      conn.clockViewStatus = data => {
+        if (data.session !== session) return;
+        const reasons = { busy: 'Visio déjà en cours.',
+          unavailable: 'Caméra ou micro indisponible.' };
+        stop(reasons[data.state], false);
+      };
+      container.parentElement.classList.add('receiving-only');
+      container.classList.add('receiving-only');
+      viewButton.setAttribute('aria-pressed', 'true');
+      viewButton.textContent = 'Annuler la connexion';
+      viewInfo.textContent = 'Connexion à la caméra de Jacqueline…';
+      view.timer = setTimeout(() => stop('Aucune connexion au flux.'), 60000);
+      conn.send({ type: 'clock_view_request', session });
+    }
+
+    function receiveClockView(call) {
+      const view = clockView;
+      if (!view || view.call || view.conn !== dataConn || !dataConn?.open || !dataConn.callToken ||
+          call.peer !== peerTargetId || call.metadata?.session !== view.session ||
+          call.metadata.token !== dataConn.callToken) return call.close();
+      view.call = call;
+      call.on('close', () => view.stop());
+      call.on('error', () => view.stop('Connexion interrompue.'));
+      call.on('stream', stream => {
+        if (view !== clockView) return;
+        clearTimeout(view.timer);
+        viewButton.textContent = 'Arrêter le direct';
+        viewInfo.textContent = 'En direct · Ta caméra et ton micro sont coupés.';
+        const video = document.getElementById('remote-video');
+        video.srcObject = stream;
+        video.muted = isRemoteSoundMuted;
+        syncMiniCall();
+        video.play().catch(() => {
+          if (clockView !== view || video.muted) return;
+          video.muted = isRemoteSoundMuted = true;
+          const sound = document.getElementById('visio-sound-btn');
+          sound.classList.add('off');
+          sound.textContent = '🔇';
+          viewInfo.textContent = 'Appuie sur 🔇 pour entendre Jacqueline.';
+          video.play().catch(() => {});
+        });
+      });
+      call.answer(); // Réception seule, aucune piste locale.
+    }
+    window.addEventListener('pagehide', () => clockView?.stop());
+
     function attachMediaCallHandlers(mediaCall) {
       activeMediaCall = mediaCall;
 
@@ -2241,6 +2326,7 @@
         document.getElementById('remote-video').srcObject = null;
         syncMiniCall();
         activeMediaCall = null;
+        viewButton.disabled = false;
         localStream?.getTracks().forEach(track => track.stop());
         localStream = null;
         const button = document.getElementById('call-btn');
@@ -2254,11 +2340,13 @@
     }
 
     async function startCall() {
+      if (clockView || activeMediaCall || viewButton.disabled) return;
       if (!dataConn?.callToken || !dataConn.open) return showToast('Associez le téléphone avant l’appel.');
       triggerHaptic(25);
       const callBtn = document.getElementById('call-btn');
 
       try {
+        viewButton.disabled = true;
         localStream = await getCameraStreamForFacing(cameraFacingMode, true);
 
         const audioTracks = localStream.getAudioTracks();
@@ -2282,6 +2370,8 @@
       } catch (err) {
         console.error("Erreur d'accès caméra/micro :", err);
         showToast("Impossible d'accéder à la caméra/micro.");
+      } finally {
+        if (!activeMediaCall) viewButton.disabled = false;
       }
     }
 
