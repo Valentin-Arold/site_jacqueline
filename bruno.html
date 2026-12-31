@@ -97,6 +97,33 @@
     summary::-webkit-details-marker {display:none}
     summary:after {content:"+";margin-left:auto;font-size:18px}
     details[open] summary:after {content:"−"}
+    .movie-heading {flex-wrap:wrap}
+    #rename-dialog {width:min(94vw,480px);margin:auto;color:var(--ink)}
+    #rename-dialog::backdrop {background:#0b1939a8}
+    #rename-dialog .row {flex-wrap:wrap;margin-top:16px}
+    #rename-error {color:var(--danger-color)}
+    #video-file-list {container-type:inline-size}
+    @container (max-width:440px) {
+      #video-file-list>div {flex-wrap:wrap;background:#f6f8fb;padding:8px;border-radius:16px}
+      #video-file-list>div .btn:first-child {flex:1 0 100%}
+      #video-file-list>div .btn:not(:first-child) {flex:1;justify-content:center}
+    }
+    #movie-storage {font-size:13px;font-weight:650;color:#086657;background:#ddf6ee;padding:6px 10px;border-radius:20px;white-space:nowrap}
+    #movie-link-form {margin:16px 0;padding:14px;background:#eef3f8;border-radius:16px}
+    #movie-link-form label {margin:0 0 9px}
+    #movie-link-form .row {flex-wrap:wrap}
+    #movie-link-form textarea {flex:1 1 100%;min-width:0;width:100%;padding:12px;border:1px solid #d5dde7;border-radius:12px;resize:vertical;font:inherit;background:white}
+    #movie-link-feedback {white-space:pre-line;overflow-wrap:anywhere;max-height:120px;overflow:auto}
+    #movie-link-feedback:not(:empty) {margin-top:10px}
+    #movie-jobs .row {margin-top:8px;gap:6px}
+    #movie-jobs .btn {padding:8px 10px;min-height:44px;background:white;font-size:14px}
+    #movie-jobs .btn:disabled {opacity:.55}
+    #movie-link-form .btn {flex:1 0 auto}
+    #movie-jobs {max-height:300px;overflow:auto;margin-top:12px}
+    #movie-jobs article {padding:10px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+    #movie-jobs progress {display:block;width:100%;height:12px;accent-color:#087565;margin-top:5px}
+    #movie-jobs .error {color:var(--danger-color)}
+    #movie-jobs .done {color:#006958}
     #transfer {background:#e1f7f0;color:#006957;border:0;border-radius:14px;padding:0 14px;margin-bottom:16px}
     #transfer button {margin:10px 0 14px}
     .library {scroll-margin-top:12px}
@@ -726,12 +753,33 @@
         </div>
         <div id="movie-upload-status" class="hint" role="status"></div>
         <div id="films">
-          <div class="row"><h2>Mes films</h2><button class="btn" aria-label="Actualiser les films" onclick="refreshMovieList()"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+          <div class="row movie-heading"><h2>Mes films</h2><span id="movie-storage" title="Espace utilisé par les films">— Go / — Go</span><button class="btn" aria-label="Actualiser les films" onclick="refreshMovieList()"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+          <form id="movie-link-form">
+            <label for="movie-link">Ajouter depuis YouTube · jusqu’à 1080p</label>
+            <div class="row">
+              <textarea id="movie-link" rows="3" required placeholder="Colle un ou plusieurs liens YouTube, un par ligne" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
+              <button class="btn btn-accent" type="submit">Télécharger</button>
+            </div>
+            <div id="movie-link-feedback" class="hint" role="status"></div>
+            <section id="movie-jobs" aria-label="Téléchargements" hidden></section>
+          </form>
           <details id="transfer"><summary><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Envoyer des films au réveil</summary>
             <input type="file" id="movie-upload-input" aria-label="Choisir les films" multiple accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,video/x-matroska,.mkv">
             <button onclick="uploadMovie()" class="btn btn-accent">Envoyer ou reprendre</button>
           </details>
           <input type="search" id="movie-filter" placeholder="Rechercher un film…" aria-label="Rechercher dans les films" oninput="renderVideoList(knownVideos)">
+          <dialog id="rename-dialog" class="card" aria-labelledby="rename-heading">
+            <form id="rename-form">
+              <h2 id="rename-heading">Renommer le film</h2>
+              <label for="rename-title">Titre dans Mes films</label>
+              <input id="rename-title" maxlength="255" required autocomplete="off">
+              <p id="rename-error" role="alert"></p>
+              <div class="row">
+                <button type="button" class="btn" id="rename-cancel">Annuler</button>
+                <button class="btn btn-accent" id="rename-save">Enregistrer</button>
+              </div>
+            </form>
+          </dialog>
           <div id="video-file-list"><p class="hint">Connectez-vous au réveil pour afficher les films.</p></div>
         </div>
         <div id="youtube" hidden>
@@ -1403,15 +1451,47 @@
       modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
     }
 
-    function scheduleRetry(delay = 5000) {
-      if (retryTimer) clearTimeout(retryTimer);
+    function scheduleRetry(delay = 5000, resetPeer = false) {
+      clearTimeout(retryTimer);
       retryTimer = setTimeout(() => {
-        if (peer && !peer.destroyed && (!dataConn || !dataConn.open)) {
-          console.log("🔄 Tentative de reconnexion au réveil...");
-          connectDataChannel();
+        retryTimer = null;
+        if (dataConn?.denied) return;
+        if (dataConn?.open && dataConn.callToken) {
+          if (peer?.disconnected && !peer.destroyed) {
+            try { peer.reconnect(); } catch {}
+          }
+          return;
         }
+        if (resetPeer || !peer?.open || peer.destroyed || peer.disconnected) return initPeerJS();
+        connectDataChannel();
       }, delay);
     }
+
+    function checkClockLink() {
+      const conn = dataConn;
+      if (conn?.denied) return;
+      if (conn?.callToken && !conn.open) return conn.fail();
+      if (!conn?.callToken) {
+        if (!retryTimer && !conn && localStorage.getItem('phone:' + peerTargetId)) scheduleRetry(500);
+        return;
+      }
+      if (!conn.heartbeat) return;
+      if (conn.waitingSince && Date.now() - conn.waitingSince >= 30000) return conn.fail(true);
+      conn.waitingSince ||= Date.now();
+      try { conn.send({ type: 'clock_ping' }); } catch { conn.fail(); }
+    }
+
+    function resumeClockLink() {
+      if (dataConn?.denied) return;
+      if (dataConn?.open && dataConn.callToken) {
+        dataConn.waitingSince = 0;
+        checkClockLink();
+      } else if (localStorage.getItem('phone:' + peerTargetId)) scheduleRetry(500);
+    }
+    setInterval(checkClockLink, 15000);
+    window.addEventListener('online', resumeClockLink);
+    window.addEventListener('pageshow', event => { if (event.persisted) resumeClockLink(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeClockLink(); });
 
     function updateStatus(state, message) {
       const statusEl = document.getElementById('peer-status');
@@ -1468,48 +1548,42 @@
     }
 
     function initPeerJS() {
-      updateStatus('orange', 'Initialisation...');
+      updateStatus('orange', 'Initialisation…');
       if (typeof Peer === 'undefined') return updateStatus('red', 'Connexion indisponible');
-      peer = new Peer();
-      peer.on('call', receiveCamera);
-
-      peer.on('open', (id) => {
-        console.log("Mon ID Téléphone :", id);
-        updateStatus('orange', 'Connexion...');
+      const old = peer;
+      peer = null;
+      dataConn = null;
+      try { old?.destroy(); } catch {}
+      scheduleRetry(18000);
+      const current = peer = new Peer();
+      current.on('call', receiveCamera);
+      current.on('open', () => {
+        if (current !== peer) return;
+        clearTimeout(retryTimer);
+        retryTimer = null;
+        if (dataConn?.denied || (dataConn?.open && dataConn.callToken)) return;
         connectDataChannel();
       });
-
-      peer.on('error', (err) => {
-        console.error("Erreur PeerJS :", err);
-
-        if (err.type === 'peer-unavailable') {
-          updateStatus('orange', 'Réveil indisponible...');
-          scheduleRetry(5000);
-        } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-          updateStatus('red', 'Erreur réseau');
-          setTimeout(() => {
-            if (peer && !peer.destroyed) peer.reconnect();
-          }, 5000);
-        } else {
-          updateStatus('red', 'Erreur de connexion');
-        }
+      function lost() {
+        if (current !== peer || dataConn?.denied) return;
+        if (!dataConn?.callToken) updateStatus('orange', 'Reconnexion…');
+        scheduleRetry(4000);
+      }
+      current.on('error', err => {
+        if (current !== peer) return;
+        console.error('Erreur PeerJS', err.type);
+        if (err.type === 'peer-unavailable' && dataConn && !dataConn.callToken) return dataConn.fail();
+        lost();
       });
-
-      peer.on('disconnected', () => {
-        updateStatus('red', 'Déconnecté');
-      });
+      current.on('disconnected', lost);
+      current.on('close', lost);
     }
 
     function connectDataChannel() {
-      if (!peer || peer.destroyed) return;
-
-      if (dataConn) {
-        stopCamera('Reconnexion…', false);
-        dataConn.off('open');
-        dataConn.off('close');
-        dataConn.off('error');
-        try { dataConn.close(); } catch (e) { }
-      }
+      if (!peer || peer.destroyed || peer.disconnected) return scheduleRetry();
+      const previous = dataConn;
+      dataConn = null;
+      try { previous?.close(); } catch {}
 
       updateStatus('orange', 'Recherche...');
       const code = localStorage.getItem('phone:' + peerTargetId);
@@ -1517,20 +1591,23 @@
       if (!code) return updateStatus('red', 'Code requis dans les réglages');
       const [name, secret] = code.split('.');
       let expected;
-      const conn = dataConn = peer.connect(peerTargetId, { reliable: true });
-
-      const timer = setTimeout(() => { if (!conn.callToken) conn.close(); }, 18000);
+      let conn;
+      try { conn = dataConn = peer.connect(peerTargetId, { reliable: true }); }
+      catch { return scheduleRetry(); }
+      if (!conn) return scheduleRetry();
+      // PeerJS peut ne jamais émettre close pour un canal qui n'a pas atteint open.
+      const timer = setTimeout(() => { if (!conn.callToken) conn.fail(true); }, 18000);
       conn.on('close', () => clearTimeout(timer));
       async function authenticate(data) {
         if (data.type === 'pair_denied') {
-          conn.denied = data.blocked ? 'Adresse IP bloquée.' : data.unavailable
-            ? 'Vérification indisponible.' : 'Code refusé. Vérifiez les réglages.';
+          if (data.unavailable && !data.blocked) return conn.fail();
+          conn.denied = data.blocked ? 'Adresse IP bloquée.' : 'Code refusé. Vérifiez les réglages.';
           if (!data.blocked && !data.unavailable) {
             localStorage.removeItem('phone:' + peerTargetId);
             document.getElementById('pair-code').value = '';
           }
           clearTimeout(retryTimer);
-          return conn.close();
+          return conn.fail();
         }
         if (data.type === 'pair_challenge' && !expected) {
           const nonce = crypto.randomUUID();
@@ -1547,6 +1624,8 @@
         }
         if (data.type !== 'pair_ok' || !expected || data.proof !== expected || !data.token) return conn.close();
         clearTimeout(timer);
+        if (conn !== dataConn) return;
+        conn.heartbeat = data.heartbeat === true;
         conn.callToken = data.token;
         updateStatus('green', 'Connecté');
         if (retryTimer) {
@@ -1564,6 +1643,8 @@
       conn.on('data', (data) => {
         if (conn !== dataConn || !data || typeof data !== 'object') return;
         if (!conn.callToken) return authenticate(data).catch(() => conn.close());
+        conn.waitingSince = 0;
+        if (data.type === 'clock_pong') return;
         if (data.type?.startsWith?.('reminder_')) return remindersUI.receive(data);
         if (data.type === 'camera_ptz') {
           if (cameraSession && cameraSession === data.session && cameraVideo.srcObject) showPtz(data.state);
@@ -1610,8 +1691,13 @@
           renderPlaylist(data.playlist, data.currentIndex);
         } else if (data.type === 'movie_playlist_state') {
           renderMoviePlaylist(data.playlist, data.currentIndex);
-        } else if (data.type === 'movie_list') {
-          renderVideoList(data.videos);
+        } else if (data.type === 'movie_rename_reply') {
+          if (data.requestId === renameRequest) finishRename(data.error);
+        } else if (data.type === 'movie_download_reply') {
+          downloadReply(data);
+        } else if (data.type === 'movie_downloads' || data.type === 'movie_list') {
+          renderDownloads(data);
+          if (data.type === 'movie_list') renderVideoList(data.videos);
         } else if (data.type === 'movie_list_error') {
           showToast(data.error || "Impossible de charger les films.");
         } else if (data.type?.startsWith?.('movie_upload_')) {
@@ -1619,8 +1705,12 @@
         }
       });
 
-      conn.on('close', () => {
-        if (conn !== dataConn) return;
+      conn.fail = (resetPeer = false) => {
+        clearTimeout(timer);
+        if (conn !== dataConn || conn.failed) return;
+        conn.failed = true;
+        if (!conn.denied) dataConn = null;
+        try { conn.close(); } catch {}
         stopCamera('En attente de connexion', false);
         remindersUI.disconnect();
         updatePhilipsStatusText(null);
@@ -1629,16 +1719,11 @@
           setMovieUploadStatus(`Connexion interrompue : reprise de ${movieUpload.file.name} à la reconnexion…`);
         }
         if (conn.denied) return updateStatus('red', conn.denied);
-        updateStatus('red', 'Déconnecté');
-        scheduleRetry(4000);
-      });
-
-      conn.on('error', (err) => {
-        if (conn !== dataConn) return;
-        console.error("Erreur DataChannel :", err);
-        updateStatus('red', 'Échec de liaison');
-        scheduleRetry(5000);
-      });
+        updateStatus('orange', 'Reconnexion…');
+        scheduleRetry(4000, resetPeer === true);
+      };
+      conn.on('close', conn.fail);
+      conn.on('error', conn.fail);
     }
 
     async function getAvailableVideoDevices() {
@@ -2647,6 +2732,46 @@
       el.textContent = codes.length ? `Codes IR : ${codes.join(', ')}` : 'Aucun code IR enregistré.';
     }
 
+    const renameDialog = document.getElementById('rename-dialog');
+    const renameTitle = document.getElementById('rename-title');
+    const renameError = document.getElementById('rename-error');
+    const renameSave = document.getElementById('rename-save');
+    let renameVideo, renameRequest, renameTimer;
+    function openRename(video) {
+      renameVideo = video;
+      renameTitle.value = video.name === video.fileName
+        ? video.name.replace(/(?: \[[\w-]{11}\])?\.[^.]+$/, '') : video.name;
+      renameError.textContent = '';
+      renameDialog.showModal();
+      renameTitle.select();
+    }
+    function finishRename(error) {
+      clearTimeout(renameTimer);
+      renameRequest = null;
+      renameSave.disabled = false;
+      if (error) { renameError.textContent = error; return; }
+      document.getElementById('movie-filter').value = '';
+      renderVideoList(knownVideos);
+      renameDialog.close();
+      showToast('Film renommé');
+    }
+    document.getElementById('rename-cancel').onclick = () => renameDialog.close();
+    renameDialog.onclose = () => {
+      clearTimeout(renameTimer);
+      renameRequest = null;
+      renameSave.disabled = false;
+    };
+    document.getElementById('rename-form').onsubmit = event => {
+      event.preventDefault();
+      if (!dataConn?.open || !dataConn.callToken) return renameError.textContent = 'Connexion à l’horloge nécessaire.';
+      const title = renameTitle.value.trim();
+      if (!title) return renameError.textContent = 'Indique un titre.';
+      renameRequest = crypto.randomUUID();
+      renameSave.disabled = true;
+      renameTimer = setTimeout(() => finishRename('Pas de réponse. Actualise la liste des films.'), 20000);
+      dataConn.send({ type:'movie_rename', src:renameVideo.src, previous:renameVideo.name, title, requestId:renameRequest });
+    };
+
     function renderVideoList(videos) {
       knownVideos = videos || [];
       const list = document.getElementById('video-file-list');
@@ -2691,7 +2816,13 @@
         addButton.setAttribute('aria-label', `Ajouter ${video.name} à la playlist`);
         addButton.addEventListener('click', () => sendVideoCmd('movieQueueAdd', { src: video.src, title: video.name }));
 
-        row.append(titleButton, playButton, addButton, deleteButton);
+        const renameButton = document.createElement('button');
+        renameButton.className = 'btn';
+        renameButton.textContent = '✏️';
+        renameButton.title = 'Renommer';
+        renameButton.setAttribute('aria-label', 'Renommer ' + video.name);
+        renameButton.onclick = () => openRename(video);
+        row.append(titleButton, playButton, addButton, renameButton, deleteButton);
         list.appendChild(row);
       });
     }
@@ -2725,6 +2856,96 @@
         row.append(playButton, removeButton);
         list.appendChild(row);
       });
+    }
+
+    const movieLinks = document.getElementById('movie-link');
+    const downloadFeedback = document.getElementById('movie-link-feedback');
+    let submittedLinks;
+    document.getElementById('movie-link-form').onsubmit = event => {
+      event.preventDefault();
+      if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+      const urls = movieLinks.value.trim().split(/\s+/).filter(Boolean);
+      if (!urls.length) return;
+      const requestId = crypto.randomUUID();
+      submittedLinks = { requestId, value:movieLinks.value };
+      downloadFeedback.textContent = 'Envoi de ' + urls.length + (urls.length === 1 ? ' lien…' : ' liens…');
+      dataConn.send({ type:'movie_download', urls, requestId });
+    };
+
+    function downloadReply(data) {
+      if (data.action) {
+        if (data.error) { showToast(data.error); refreshMovieList(); }
+        return;
+      }
+      if (!submittedLinks || data.requestId !== submittedLinks.requestId) return;
+      const rejected = data.rejected || [];
+      if (movieLinks.value === submittedLinks.value) movieLinks.value = rejected.map(r => r.url).join('\n');
+      submittedLinks = null;
+      const lines = rejected.map(r => r.error + ' ' + r.url);
+      if (data.added) lines.unshift(data.added === 1 ? '1 lien ajouté.' : data.added + ' liens ajoutés.');
+      downloadFeedback.textContent = lines.join('\n');
+    }
+
+    function renderDownloads({ storage, jobs }) {
+      if (storage) {
+        const go = bytes => (bytes / (1024 ** 3)).toLocaleString('fr-FR', { maximumFractionDigits:1 });
+        document.getElementById('movie-storage').textContent = go(storage.used) + ' Go / ' + go(storage.quota) + ' Go';
+      }
+      if (!Array.isArray(jobs)) return;
+      const list = document.getElementById('movie-jobs');
+      const labels = { queued:'En attente', preparing:'Analyse…', downloading:'Téléchargement', merging:'Assemblage…',
+        paused:'En pause', pausing:'Mise en pause…', cancelling:'Annulation…', done:'Ajouté aux films' };
+      list.hidden = !jobs.length;
+      const heading = list.querySelector('b') || list.appendChild(document.createElement('b'));
+      heading.textContent = 'Téléchargements';
+      // Conserver les boutons en place pendant la progression, même sur écran tactile.
+      const existing = new Map([...list.querySelectorAll('article')].map(row => [row.dataset.id, row]));
+      let previous = heading;
+      for (const job of jobs) {
+        let row = existing.get(job.id);
+        existing.delete(job.id);
+        if (!row) {
+          row = document.createElement('article');
+          row.dataset.id = job.id;
+          row.innerHTML = '<strong></strong><div></div><progress max="100"></progress><div class="row"></div>';
+        }
+        if (previous.nextElementSibling !== row) previous.after(row);
+        previous = row;
+        const [title, state, bar, actions] = row.children;
+        title.textContent = job.title;
+        state.className = job.status;
+        const details = [labels[job.status] || job.error];
+        if (job.height) details.push(job.height + 'p');
+        if (job.bytes && !job.total) details.push((job.bytes / 1048576).toFixed(1) + ' Mo');
+        else if (job.percent || job.total) details.push(job.percent + ' %');
+        state.textContent = details.join(' · ');
+        bar.hidden = !['preparing','downloading','merging','paused'].includes(job.status);
+        bar.setAttribute('aria-label', job.title);
+        if (job.total || job.status === 'paused') bar.value = job.percent;
+        else bar.removeAttribute('value');
+        if (row.dataset.status === job.status) continue;
+        row.dataset.status = job.status;
+        actions.replaceChildren();
+        function button(action, label) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = action === 'cancel' ? 'btn btn-power' : 'btn';
+          btn.textContent = label;
+          btn.onclick = () => {
+            if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+            dataConn.send({ type:'movie_download', action, id:job.id });
+            btn.disabled = true;
+            setTimeout(() => { btn.disabled = false; }, 1500);
+          };
+          actions.append(btn);
+        }
+        if (['queued','preparing','downloading','merging'].includes(job.status)) button('pause', 'Pause');
+        if (job.status === 'paused') button('resume', 'Reprendre');
+        if (job.status === 'error') button('retry', 'Réessayer');
+        if (!['done','cancelling','pausing'].includes(job.status)) button('cancel', 'Annuler');
+        actions.hidden = !actions.childElementCount;
+      }
+      for (const row of existing.values()) row.remove();
     }
 
     function refreshMovieList() {
