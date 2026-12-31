@@ -988,7 +988,8 @@
             <label style="flex:1;min-width:175px;padding:0"><select id="rem-tone" aria-label="Signal sonore">
               <option value="">Sans sonnerie</option>
               <option value="bell">🔔 Sonnette</option>
-              <option value="dog">🐕 Aboiements forts</option>
+              <option value="cat">🐈 Miaulement de chat</option>
+              <option value="horn">📯 Pouette-pouette (vieux klaxon)</option>
             </select></label>
             <label><input id="rem-show" type="checkbox" checked> Texte</label>
           </div>
@@ -1026,7 +1027,8 @@
             <label style="flex:1;min-width:175px;padding:0"><select id="rem-beep" aria-label="Signal sonore">
               <option value="">Sans sonnerie</option>
               <option value="bell">🔔 Sonnette</option>
-              <option value="dog">🐕 Aboiements forts</option>
+              <option value="cat">🐈 Miaulement de chat</option>
+              <option value="horn">📯 Pouette-pouette (vieux klaxon)</option>
             </select></label>
             <label><input type="checkbox" id="rem-display" checked> Texte</label>
           </div>
@@ -1403,7 +1405,7 @@
           }
           line('div', item.upcoming ? format(item.upcoming) : item.enabled ? 'Terminé' : 'Désactivé', 'next');
           line('strong', item.text);
-          const signals = [item.beep && (item.sound === 'dog' ? 'Aboiements forts' : 'Sonnette'), item.voice && 'Voix', item.display && 'Texte ' + (item.duration ?? 30) + ' s'].filter(Boolean);
+          const signals = [item.beep && (item.sound === 'cat' ? 'Miaulement' : item.sound === 'horn' ? 'Pouette-pouette' : 'Sonnette'), item.voice && 'Voix', item.display && 'Texte ' + (item.duration ?? 30) + ' s'].filter(Boolean);
           const freq = item.days.length === 7 ? item.limit === 1 ? item.start.split('-').reverse().join('/') : 'Tous les jours'
             : week.filter(d => item.days.includes(d)).map(d => weekdays[d]).join(', ');
           line('p', [freq, item.times[0], item.limit && item.limit !== 1 && item.limit + ' dates',
@@ -1433,7 +1435,10 @@
       }
       document.addEventListener('pointerdown', unlock);
       async function fire(data) {
-        if (data.display) {
+        let shown = false;
+        function showText() {
+          if (!data.display || shown) return;
+          shown = true;
           const note = document.createElement('div');
           note.textContent = data.text;
           el('alerts').append(note);
@@ -1455,8 +1460,10 @@
         if (data.voice && window.speechSynthesis) {
           const speech = new SpeechSynthesisUtterance(data.text);
           speech.lang = 'fr-FR';
+          speech.onstart = speech.onerror = showText;
           speechSynthesis.speak(speech);
-        }
+          setTimeout(showText, 3000);
+        } else showText();
       }
       function receive(data) {
         if (data.type === 'reminder_fire') return fire(data);
