@@ -131,6 +131,8 @@
     #video-file-list .btn:first-child,#movie-playlist-list .btn:first-child,.yt-info {min-width:0;overflow-wrap:anywhere;flex:1}
     .yt-card {padding:8px;border-radius:14px}
     #queues h2:not(:first-child) {margin-top:30px}
+    #folder-progress {background:#e2f6f1;padding:14px;border-radius:12px;color:#075e50;font-size:15px;overflow-wrap:anywhere;margin-bottom:6px}
+    #folder-progress progress {display:block;width:100%;height:14px;accent-color:#087565;margin-top:6px}
     #movie-upload-status:not(:empty) {padding:14px;background:#eef2f6;border-radius:12px;margin:0 0 12px}
     #radio-list {list-style:none;padding:0;margin:0}
     #radio-list button {font-size:16px;letter-spacing:0;width:100%;padding:24px 6px 6px}
@@ -812,6 +814,10 @@
           <button aria-pressed="false" aria-controls="queues">À suivre <span id="queue-count">0</span></button>
           <button class="btn btn-accent jump" aria-label="Retour au lecteur" onclick="window.scrollTo(0,0)"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
         </div>
+        <div id="folder-progress" hidden>
+          <strong id="folder-progress-label"></strong>
+          <progress id="folder-progress-bar" max="100" value="0" aria-labelledby="folder-progress-label"></progress>
+        </div>
         <div id="movie-upload-status" class="hint" role="status"></div>
         <div id="films">
           <div class="row movie-heading"><h2>Mes films</h2><span id="movie-storage" title="Espace utilisé par les films">— Go / — Go</span><button class="btn" aria-label="Actualiser les films" onclick="refreshMovieList()"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
@@ -825,14 +831,17 @@
             <section id="movie-jobs" aria-label="Téléchargements" hidden></section>
           </form>
           <details id="transfer"><summary><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Envoyer des films au réveil</summary>
-            <input type="file" id="movie-upload-input" aria-label="Choisir les films" multiple accept="video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v,video/x-matroska,.mkv">
-            <button onclick="uploadMovie()" class="btn btn-accent">Envoyer ou reprendre</button>
+            <label for="movie-upload-input">Choisir un dossier complet</label>
+            <p class="hint">L’import démarre dès la sélection. Le nom du dossier et les sous-dossiers contenant des films sont conservés.</p>
+            <input type="file" id="movie-upload-input" webkitdirectory multiple>
+            <input type="file" id="movie-files-only" hidden multiple accept=".mp4,.webm,.ogg,.mov,.m4v,.mkv">
+            <button type="button" id="choose-files" class="btn">Choisir des films séparés</button>
+            <button type="button" id="resume-upload" onclick="uploadMovie()" class="btn btn-accent" hidden>Reprendre l’envoi</button>
           </details>
           <div class="film-tools">
             <input type="search" id="movie-filter" placeholder="Rechercher un film ou un dossier" aria-label="Rechercher un film ou un dossier" oninput="renderVideoList(knownVideos)">
             <button type="button" class="btn" id="film-create">＋ Nouveau dossier</button>
             <button type="button" class="btn" id="film-import">Importer un dossier</button>
-            <input type="file" id="folder-upload" webkitdirectory multiple hidden>
             <select id="film-sort" aria-label="Trier la bibliothèque">
               <option value="recent">Plus récents</option>
               <option value="name">Nom · A à Z</option>
@@ -1084,6 +1093,7 @@
     let movieUpload = null;
     let movieUploadQueue = [];
     const MOVIE_CHUNK_SIZE = 256 * 1024;
+    let folderProgress = null;
     let currentFolder = '';
     const MOVIE_ACK_TIMEOUT = 45000;
     let peer = null;
@@ -2873,7 +2883,13 @@
     const filmMenu = document.getElementById('film-menu');
     const filmQuery = document.getElementById('movie-filter');
     const filmSort = document.getElementById('film-sort');
-    const folderPicker = document.getElementById('folder-upload');
+    const folderPicker = document.getElementById('movie-upload-input');
+    const filesOnly = document.getElementById('movie-files-only');
+    document.getElementById('choose-files').onclick = () => filesOnly.click();
+    filesOnly.onchange = () => {
+      if (filesOnly.files.length) uploadMovie(filesOnly);
+      filesOnly.value = '';
+    };
     const touchFilms = matchMedia('(max-width:740px), (pointer:coarse)');
     let filmFolders = [], filmDrag = null;
     filmSort.value = localStorage.getItem('films-sort') === 'name' ? 'name' : 'recent';
@@ -2896,17 +2912,22 @@
     document.getElementById('film-create').onclick = () => openFolderEditor();
     document.getElementById('film-import').onclick = () => folderPicker.click();
     folderPicker.onchange = () => {
-      const imports = Array.from(folderPicker.files, file => ({
-        file, dirs:file.webkitRelativePath.split('/').slice(0,-1)
-      }));
+      if (folderPicker.files.length) uploadMovie(folderPicker);
       folderPicker.value = '';
-      importMovies(imports,currentFolder);
     };
     function importMovies(imports,parent) {
       const movies = imports.filter(({file}) => /\.(mp4|webm|ogg|mov|m4v|mkv)$/i.test(file.name) && file.size);
       if (!movies.length) return showToast('Aucun film compatible dans ce dossier.');
       if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
       if (movieUpload || movieUploadQueue.length) return showToast('Un envoi est déjà en cours.');
+      filmQuery.value = '';
+      renderVideoList(knownVideos);
+      const roots = new Set(movies.map(entry => entry.dirs[0]));
+      folderProgress = {
+        name: roots.size === 1 && movies[0].dirs[0] || 'Importation',
+        count: movies.length, completed: 0, saved: 0,
+        total: movies.reduce((sum, entry) => sum + entry.file.size, 0)
+      };
       movieUploadQueue = movies.map(({file,dirs}) => ({file,location:{parent, dirs}}));
       startNextMovieUpload();
     }
@@ -3239,13 +3260,14 @@
       sendVideoCmd('list');
     }
 
-    function uploadMovie() {
-      const input = document.getElementById('movie-upload-input');
+    function uploadMovie(input = document.getElementById('movie-upload-input')) {
       if (!dataConn?.callToken || !dataConn.open) {
         showToast("Non connecté.");
         return;
       }
       if (movieUpload?.paused) {
+        if (input.files.length) return showToast('Reprends d’abord l’envoi en pause.');
+        document.getElementById('resume-upload').hidden = true;
         movieUpload.paused = false;
         movieUpload.retries = 0;
         resumeMovieUpload();
@@ -3261,6 +3283,16 @@
         return;
       }
 
+      if (input.hasAttribute?.('webkitdirectory')) {
+        const imports = files.map(file => ({
+          file, dirs:(file.webkitRelativePath || '').split('/').slice(0,-1)
+        }));
+        if (imports.some(entry => !entry.dirs.length)) {
+          return showToast('Le navigateur ne fournit pas le nom du dossier. Essaie le glisser-déposer sur PC.');
+        }
+        return importMovies(imports,currentFolder);
+      }
+      document.getElementById('folder-progress').hidden = true;
       movieUploadQueue = files.map(file => ({file, location:currentFolder ? {parent:currentFolder, dirs:[]} : undefined}));
       startNextMovieUpload();
     }
@@ -3270,6 +3302,7 @@
       if (!movieUploadQueue.length) {
         document.getElementById('movie-upload-input').value = '';
         setMovieUploadStatus('Tous les films sont enregistrés.');
+        folderProgress = null;
         return;
       }
 
@@ -3281,6 +3314,15 @@
 
     function setMovieUploadStatus(text) {
       document.getElementById('movie-upload-status').textContent = text;
+      if (!folderProgress) return;
+      const { name, count, completed, saved, total } = folderProgress;
+      // L’offset confirmé remplace le précédent, même après une retransmission.
+      const bytes = saved + (movieUpload?.offset || 0);
+      const percent = completed === count ? 100 : Math.min(99, Math.floor(100 * bytes / total));
+      document.getElementById('folder-progress').hidden = false;
+      document.getElementById('folder-progress-label').textContent =
+        `📁 ${name} · ${percent} % · ${completed}/${count} ${count === 1 ? 'film enregistré' : 'films enregistrés'}`;
+      document.getElementById('folder-progress-bar').value = percent;
     }
 
     function clearMovieUploadRequest(upload) {
@@ -3294,6 +3336,7 @@
       movieUpload = null;
       movieUploadQueue = [];
       setMovieUploadStatus(message);
+      folderProgress = null;
       showToast(message);
     }
 
@@ -3305,7 +3348,9 @@
       }
       if (++upload.retries > 4) {
         upload.paused = true;
-        setMovieUploadStatus(`Envoi de ${upload.file.name} en pause. Appuyez sur « Envoyer le film » pour reprendre.`);
+        document.getElementById('resume-upload').hidden = false;
+        document.getElementById('transfer').open = true;
+        setMovieUploadStatus(`Envoi de ${upload.file.name} en pause. Appuie sur « Reprendre l’envoi ».`);
         return;
       }
       setMovieUploadStatus(`Connexion instable : reprise de ${upload.file.name}…`);
@@ -3359,6 +3404,10 @@
       if (data.type !== pending.ack) return;
       clearMovieUploadRequest(upload);
       if (data.type === 'movie_upload_complete_ack') {
+        if (folderProgress) {
+          folderProgress.saved += upload.file.size;
+          folderProgress.completed++;
+        }
         movieUpload = null;
         startNextMovieUpload();
         return;
