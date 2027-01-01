@@ -617,6 +617,8 @@
       <div class="settings-section">
         <h4 class="settings-section-title">📺 TV Salon (Titan OS)</h4>
         <p class="hint" id="philips-settings-status">Recherche de la TV…</p>
+        <button id="tv-restart" class="btn btn-power" style="width:100%" onclick="restartSalonTv()">Redémarrer la TV</button>
+        <p id="tv-restart-result" class="hint" role="status">Conserve les réglages. Nécessite une TV appairée et compatible.</p>
         <p class="hint">La TV doit être allumée pour afficher le code PIN à 4 chiffres.</p>
         <button onclick="startPhilipsPairing()" class="btn btn-accent" style="width: 100%; margin-bottom: 8px;">🔑 Afficher le code PIN sur la TV</button>
         <div style="display: flex; gap: 8px;">
@@ -2864,7 +2866,22 @@
       }
     }
 
+    let tvRestartTimer;
+    function finishTvRestart(message) {
+      clearTimeout(tvRestartTimer);
+      document.getElementById('tv-restart').disabled = false;
+      document.getElementById('tv-restart-result').textContent = message;
+    }
+    function restartSalonTv() {
+      if (!confirm('Redémarrer la TV du salon ? La lecture sera interrompue. Les réglages seront conservés.')) return;
+      if (!sendPhilipsRequest('restart')) return;
+      document.getElementById('tv-restart').disabled = true;
+      document.getElementById('tv-restart-result').textContent = 'Demande envoyée. En attente de la TV…';
+      tvRestartTimer = setTimeout(() => finishTvRestart('Pas de confirmation. Vérifiez la TV.'), 50000);
+    }
+
     function handlePhilipsReply(data) {
+      if (data.action === 'restart') return finishTvRestart(data.message || 'Redémarrage non confirmé.');
       const tv = data.tv || null;
       if (tv) updatePhilipsStatusText(tv);
 
