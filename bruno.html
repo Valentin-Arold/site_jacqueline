@@ -840,16 +840,17 @@
             <div id="movie-link-feedback" class="hint" role="status"></div>
             <section id="movie-jobs" aria-label="Téléchargements" hidden></section>
           </form>
-          <details id="transfer"><summary><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Envoyer des films au réveil</summary>
+          <details id="transfer"><summary><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Envoyer des vidéos ou de la musique</summary>
             <label for="movie-upload-input">Choisir un dossier complet</label>
-            <p class="hint">L’import démarre dès la sélection. Le nom du dossier et les sous-dossiers contenant des films sont conservés.</p>
+            <p class="hint">L’import démarre dès la sélection. Le nom du dossier et les sous-dossiers contenant des fichiers audio ou vidéo sont conservés.</p>
             <input type="file" id="movie-upload-input" webkitdirectory multiple>
-            <input type="file" id="movie-files-only" hidden multiple accept=".mp4,.webm,.ogg,.mov,.m4v,.mkv">
-            <button type="button" id="choose-files" class="btn">Choisir des films séparés</button>
+            <input type="file" id="movie-files-only" hidden multiple accept=".mp4,.webm,.ogg,.ogv,.mov,.m4v,.mkv,.mp3,.m4a,.aac,.wav,.flac,.oga,.opus,.weba">
+            <button type="button" id="choose-files" class="btn">Choisir des fichiers audio ou vidéo</button>
             <button type="button" id="resume-upload" onclick="uploadMovie()" class="btn btn-accent" hidden>Reprendre l’envoi</button>
           </details>
           <div class="film-tools">
-            <input type="search" id="movie-filter" placeholder="Rechercher un film ou un dossier" aria-label="Rechercher un film ou un dossier" oninput="renderVideoList(knownVideos)">
+            <input type="search" id="movie-filter" placeholder="Rechercher un film, une musique ou un dossier" aria-label="Rechercher un film, une musique ou un dossier" oninput="renderVideoList(knownVideos)">
+            <button type="button" class="btn" id="film-all" aria-pressed="false">Tous les fichiers</button>
             <button type="button" class="btn" id="film-create">＋ Nouveau dossier</button>
             <button type="button" class="btn" id="film-import">Importer un dossier</button>
             <select id="film-sort" aria-label="Trier la bibliothèque">
@@ -3012,6 +3013,14 @@
     const filmPath = document.getElementById('film-path');
     const filmMenu = document.getElementById('film-menu');
     const filmQuery = document.getElementById('movie-filter');
+    const allFiles = document.getElementById('film-all');
+    allFiles.onclick = () => {
+      if (allFiles.getAttribute('aria-pressed') === 'true') return visitFolder('');
+      currentFolder = '';
+      filmQuery.value = '';
+      allFiles.setAttribute('aria-pressed','true');
+      renderVideoList(knownVideos);
+    };
     const filmSort = document.getElementById('film-sort');
     const folderPicker = document.getElementById('movie-upload-input');
     const filesOnly = document.getElementById('movie-files-only');
@@ -3046,8 +3055,8 @@
       folderPicker.value = '';
     };
     function importMovies(imports) {
-      const movies = imports.filter(({file}) => /\.(mp4|webm|ogg|mov|m4v|mkv)$/i.test(file.name) && file.size);
-      if (!movies.length) return showToast('Aucun film compatible dans ce dossier.');
+      const movies = imports.filter(({file}) => /\.(mp4|webm|ogg|ogv|mov|m4v|mkv|mp3|m4a|aac|wav|flac|oga|opus|weba)$/i.test(file.name) && file.size);
+      if (!movies.length) return showToast('Aucun fichier audio ou vidéo compatible dans ce dossier.');
       if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
       if (movieUpload || movieUploadQueue.length) return showToast('Un envoi est déjà en cours.');
       filmQuery.value = '';
@@ -3062,6 +3071,7 @@
       startNextMovieUpload();
     }
     function visitFolder(id) {
+      allFiles.setAttribute('aria-pressed','false');
       currentFolder = id;
       filmQuery.value = '';
       renderVideoList(knownVideos);
@@ -3197,6 +3207,7 @@
       };
     }
     dropTarget(filmList);
+    const audioArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><rect x="2" y="4" width="60" height="44" rx="8" fill="#58458a"/><path fill="#fff" d="M25 15l21-5v23a7 5 0 1 1-4-5V18l-13 3v16a7 5 0 1 1-4-5Z"/></svg>';
     const filmArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><rect x="2" y="4" width="60" height="44" rx="8" fill="#203653"/><rect x="6" y="10" width="52" height="32" rx="4" fill="#32758a"/><path d="M26 16v20l17-10z" fill="#dcfff2"/><path stroke="#bce6ed" stroke-width="2.5" stroke-dasharray="5 4" d="M11 7h44M11 45h44"/></svg>';
     const folderArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><path fill="#dc952d" d="M2 9Q2 4 7 4h16l8 7h26q5 0 5 5v27q0 5-5 5H7q-5 0-5-5Z"/><rect x="7" y="15" width="50" height="26" rx="3" fill="#fff3cd"/><rect x="2" y="19" width="60" height="30" rx="5" fill="#ffca55"/></svg>';
     function renderVideoList(videos) {
@@ -3216,11 +3227,14 @@
         filmPath.append(crumb);
       }
       const query = filmQuery.value.trim().toLocaleLowerCase('fr');
-      const contents = [...filmFolders,...knownVideos];
+      const flat = allFiles.getAttribute('aria-pressed') === 'true';
+      allFiles.textContent = flat ? 'Voir les dossiers' : 'Tous les fichiers';
+      if (flat) filmPath.append(' › Tous les fichiers');
+      const contents = flat ? knownVideos : [...filmFolders,...knownVideos];
       const counts = new Map();
       for (const item of contents) counts.set(item.parent,(counts.get(item.parent)||0)+1);
       const matches = contents.filter(item => query ? item.name.toLocaleLowerCase('fr').includes(query)
-        : (item.parent || '') === currentFolder);
+        : flat || (item.parent || '') === currentFolder);
       matches.sort(compareFilms);
       filmList.replaceChildren();
       if (!matches.length) {
@@ -3252,15 +3266,17 @@
         if (!item.src) dropTarget(row,item.id);
         const main = document.createElement('button');
         main.className = 'film-main';
-        main.innerHTML = item.src ? filmArt : folderArt;
+        const ext = item.src?.split('.').pop().toLowerCase();
+        const audio = /^(mp3|m4a|aac|wav|flac|oga|opus|weba)$/.test(ext);
+        main.innerHTML = !item.src ? folderArt : audio ? audioArt : filmArt;
         const caption = document.createElement('span');
         caption.textContent = item.name;
         const meta = document.createElement('small');
         const count = counts.get(item.id) || 0;
-        const detail = item.src ? [item.duration > 0 && formatDuration(item.duration),
+        const detail = item.src ? [ext?.toUpperCase(),item.duration > 0 && formatDuration(item.duration),
           item.size && (item.size / 1048576).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Mo']
           : [count+' élément'+(count===1?'':'s')];
-        if (query) detail.push(folders.get(item.parent)?.name || 'Mes films');
+        if (query || flat) detail.push(folders.get(item.parent)?.name || 'Mes films');
         meta.textContent = detail.filter(Boolean).join(' · ');
         caption.append(meta);
         main.append(caption);
@@ -3455,7 +3471,9 @@
       if (movieUpload) return;
       if (!movieUploadQueue.length) {
         document.getElementById('movie-upload-input').value = '';
-        setMovieUploadStatus('Tous les films sont enregistrés.');
+        setMovieUploadStatus('Fichiers enregistrés dans Mes films.');
+        visitFolder('');
+        refreshMovieList();
         folderProgress = null;
         return;
       }
@@ -3516,7 +3534,7 @@
       const requestId = ++upload.sequence;
       upload.pending = { requestId, ack };
       const finishing = message.type === 'movie_upload_complete';
-      if (finishing) setMovieUploadStatus('Vérification du film sur le disque…');
+      if (finishing) setMovieUploadStatus('Vérification du fichier sur le disque…');
       upload.timer = setTimeout(() => retryMovieUpload(upload), finishing ? 900000 : MOVIE_ACK_TIMEOUT);
       try {
         dataConn.send({ ...message, uploadId: upload.uploadId, requestId });
