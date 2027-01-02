@@ -118,8 +118,21 @@
     #movie-jobs progress {display:block;width:100%;height:12px;accent-color:#087565;margin-top:5px}
     #movie-jobs .error {color:var(--danger-color)}
     #movie-jobs .done {color:#006958}
-    #transfer {background:#e1f7f0;color:#006957;border:0;border-radius:14px;padding:0 14px;margin-bottom:16px}
-    #transfer button {margin:10px 0 14px}
+    #open-import {width:100%;min-height:64px;font-size:18px;margin:12px 0}
+    #media-import {width:min(94vw,540px);margin:auto;max-height:92dvh;overflow:auto;color:var(--ink)}
+    #media-import::backdrop {background:#0b1939a8}
+    #media-import h2 {margin:0 0 16px;font-size:21px}
+    #media-import .choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    #media-import .choices button {flex-direction:column;min-height:100px;padding:10px;background:#e1f7f0;color:#006957}
+    #media-import .ico {width:30px;height:30px}
+    #media-import .hint {margin:12px 0;line-height:1.45}
+    #media-import.film-drop {outline:4px solid #087565}
+    #import-items {max-height:28dvh;overflow:auto}
+    #import-items .row {border-top:1px solid var(--line);padding:4px 0;overflow-wrap:anywhere}
+    #import-items span {min-width:0}
+    #import-send:disabled {opacity:.55;cursor:default}
+    #import-note {color:#99273a}
+    @media(pointer:coarse) {#import-drop-hint {display:none}}
     .library {scroll-margin-top:12px}
     .library input {scroll-margin-top:74px}
     .player {position:sticky;top:18px}
@@ -488,9 +501,11 @@
       #tab-media:has(#films:not([hidden])) .player>* {grid-column:1}
       #tab-media:has(#films:not([hidden])) .player h2 {margin:0;color:var(--mint);font-size:14px}
       #tab-media:has(#films:not([hidden])) .player #media-title {margin:5px 0}
-      #tab-media:has(#films:not([hidden])) .player .transport {grid-column:2;grid-row:1 / 4;margin:0}
-      #tab-media:has(#films:not([hidden])) .player #audio-settings {grid-column:2;grid-row:4 / 6;margin:0}
-      #tab-media:has(#films:not([hidden])) .player #audio-settings[open] {grid-column:1 / -1;grid-row:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+      #tab-media:has(#films:not([hidden])) .player .transport {grid-column:2;grid-row:1 / 6;margin:0}
+      #tab-media:has(#films:not([hidden])) .player #audio-settings {grid-column:1 / -1;grid-row:6;margin:12px 0 0}
+      #tab-media:has(#films:not([hidden])) .audio-controls {
+        display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px 24px}
+      #tab-media:has(#films:not([hidden])) .audio-controls p {margin:0 0 8px}
       #films #movie-link-form textarea {flex:1 1 300px;height:60px}
     }
     .film-tools,.film-path,.film-switch {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -544,6 +559,37 @@
       .film-tools>* {flex-grow:1}
       .film-switch button {flex:1}
       #movie-filter {flex-basis:100%}
+    }
+    #transfers {background:#f1f5fa;border:0;border-radius:16px;padding:0 14px;margin:0 0 12px}
+    #transfers[open] {padding-bottom:12px}
+    #transfer-count {color:#087565;font-size:13px}
+    #movie-jobs .row {flex-wrap:wrap;justify-content:flex-start}
+    #move-dialog {width:min(94vw,480px);margin:auto;color:var(--ink)}
+    #move-dialog::backdrop {background:#0b1939a8}
+    #move-dialog .grid-row {margin-top:16px}
+    .filter-bar,#batch {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .filter-bar {justify-content:space-between}
+    #batch {background:#e2f6f1;padding:12px;border-radius:16px}
+    #batch strong {margin-right:auto}
+    #batch button:disabled {opacity:.5}
+    #batch .btn,.filter-bar .btn {min-height:44px;font-size:14px}
+    #select-mode[aria-pressed=true],#film-all[aria-pressed=true] {background:#174c55;color:white}
+    .film-item.selected {border-color:#087565;background:#dcf6ef}
+    .film-item input[type=checkbox] {width:23px;min-height:23px;flex:none;margin:8px;accent-color:#087565;cursor:pointer}
+    .icons .film-item input[type=checkbox] {position:absolute;top:0;left:0;z-index:1}
+    .film-main img {width:60px;height:44px;object-fit:cover;border-radius:8px;flex:none}
+    .film-main img.cover {width:44px;object-fit:contain}
+    .icons .film-main img {width:100%;height:auto;aspect-ratio:16/10}
+    .icons .film-main img.cover {width:78%;aspect-ratio:1}
+    #media-import #choose-youtube[aria-expanded=true] {background:#ffe5e9;color:#922139}
+    @media(max-width:540px) {
+      #media-import .choices {grid-template-columns:1fr 1fr}
+      #media-import #choose-youtube {grid-column:1/-1;min-height:52px;flex-direction:row}
+      #kinds {width:100%;flex-wrap:wrap}
+      #kinds button {padding:5px;font-size:13px}
+      #batch>* {flex:1 1 40%}
+      .filter-bar .btn {width:100%}
+      .film-main img {width:48px;height:36px}
     }
   </style>
 </head>
@@ -824,35 +870,53 @@
           <button aria-pressed="false" aria-controls="queues">À suivre <span id="queue-count">0</span></button>
           <button class="btn btn-accent jump" aria-label="Retour au lecteur" onclick="window.scrollTo(0,0)"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
         </div>
+        <div id="films">
+          <div class="row movie-heading"><h2>Mes films</h2><span id="movie-storage" title="Espace utilisé par les films">— Go / — Go</span><button class="btn" aria-label="Actualiser les films" onclick="refreshMovieList()"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
+          <button type="button" id="open-import" class="btn btn-accent" aria-haspopup="dialog">
+            <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Ajouter des médias
+          </button>
+          <details id="transfers" hidden>
+            <summary>Transferts <span id="transfer-count"></span></summary>
         <div id="folder-progress" hidden>
           <strong id="folder-progress-label"></strong>
           <progress id="folder-progress-bar" max="100" value="0" aria-labelledby="folder-progress-label"></progress>
         </div>
+        <button type="button" id="resume-upload" onclick="resumePausedUpload()" class="btn btn-accent" hidden>Reprendre l’envoi</button>
         <div id="movie-upload-status" class="hint" role="status"></div>
-        <div id="films">
-          <div class="row movie-heading"><h2>Mes films</h2><span id="movie-storage" title="Espace utilisé par les films">— Go / — Go</span><button class="btn" aria-label="Actualiser les films" onclick="refreshMovieList()"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></button></div>
-          <form id="movie-link-form">
+            <section id="movie-jobs" aria-label="Téléchargements" hidden></section>
+          </details>
+          <dialog id="media-import" class="card" aria-labelledby="import-title">
+            <h2 id="import-title">Ajouter des médias</h2>
+            <input type="file" id="movie-upload-input" hidden webkitdirectory multiple>
+            <input type="file" id="movie-files-only" hidden multiple accept=".mp4,.webm,.ogg,.ogv,.mov,.m4v,.mkv,.mp3,.m4a,.aac,.wav,.flac,.oga,.opus,.weba">
+            <div class="choices">
+              <button type="button" class="btn" id="choose-files"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Films et musiques</button>
+              <button type="button" class="btn" id="choose-folders"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h6l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg>Dossiers</button>
+              <button type="button" class="btn" id="choose-youtube" aria-expanded="false" aria-controls="movie-link-form"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4" fill="#c82238" stroke="none"/><path d="M10 9v6l5-3z" fill="white" stroke="none"/></svg>YouTube</button>
+            </div>
+          <form id="movie-link-form" hidden>
             <label for="movie-link">Ajouter depuis YouTube · jusqu’à 1080p</label>
             <div class="row">
               <textarea id="movie-link" rows="3" required placeholder="Colle un ou plusieurs liens YouTube, un par ligne" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
               <button class="btn btn-accent" type="submit">Télécharger</button>
             </div>
             <div id="movie-link-feedback" class="hint" role="status"></div>
-            <section id="movie-jobs" aria-label="Téléchargements" hidden></section>
           </form>
-          <details id="transfer"><summary><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>Envoyer des vidéos ou de la musique</summary>
-            <label for="movie-upload-input">Choisir un dossier complet</label>
-            <p class="hint">L’import démarre dès la sélection. Le nom du dossier et les sous-dossiers contenant des fichiers audio ou vidéo sont conservés.</p>
-            <input type="file" id="movie-upload-input" webkitdirectory multiple>
-            <input type="file" id="movie-files-only" hidden multiple accept=".mp4,.webm,.ogg,.ogv,.mov,.m4v,.mkv,.mp3,.m4a,.aac,.wav,.flac,.oga,.opus,.weba">
-            <button type="button" id="choose-files" class="btn">Choisir des fichiers audio ou vidéo</button>
-            <button type="button" id="resume-upload" onclick="uploadMovie()" class="btn btn-accent" hidden>Reprendre l’envoi</button>
-          </details>
+            <div id="local-import">
+            <p class="hint">Ajoute autant de fichiers et de dossiers que tu veux. <span id="import-drop-hint">Tu peux aussi les glisser ici ensemble. </span>Les sous-dossiers seront conservés dans « Mes films ».</p>
+            <div id="import-items"></div>
+            <p class="hint" id="import-count" role="status"></p>
+            <p class="hint" id="import-note" role="alert"></p>
+            </div>
+            <div class="grid-row">
+              <button type="button" class="btn" id="import-cancel">Fermer</button>
+              <button type="button" class="btn btn-accent" id="import-send" disabled>Envoyer</button>
+            </div>
+          </dialog>
           <div class="film-tools">
             <input type="search" id="movie-filter" placeholder="Rechercher un film, une musique ou un dossier" aria-label="Rechercher un film, une musique ou un dossier" oninput="renderVideoList(knownVideos)">
             <button type="button" class="btn" id="film-all" aria-pressed="false">Tous les fichiers</button>
             <button type="button" class="btn" id="film-create">＋ Nouveau dossier</button>
-            <button type="button" class="btn" id="film-import">Importer un dossier</button>
             <select id="film-sort" aria-label="Trier la bibliothèque">
               <option value="recent">Plus récents</option>
               <option value="name">Nom · A à Z</option>
@@ -862,6 +926,31 @@
               <button id="film-icons" aria-pressed="false">▦ Icônes</button>
             </div>
           </div>
+          <div class="filter-bar">
+            <div id="kinds" class="film-switch" role="group" aria-label="Filtrer par type">
+              <button data-kind="all" aria-pressed="true">Tout</button>
+              <button data-kind="video" aria-pressed="false">Films</button>
+              <button data-kind="audio" aria-pressed="false">Musiques</button>
+              <button data-kind="folder" aria-pressed="false">Dossiers</button>
+            </div>
+            <button id="select-mode" class="btn" aria-pressed="false">Sélectionner</button>
+          </div>
+          <div id="batch" hidden>
+            <strong id="batch-count" role="status"></strong>
+            <button class="btn" id="pick-all">Tout sélectionner</button>
+            <button class="btn btn-accent" id="pick-queue">＋ Playlist</button>
+            <button class="btn" id="pick-move">Déplacer</button>
+            <button class="btn btn-power" id="pick-delete">Supprimer</button>
+          </div>
+          <dialog id="move-dialog" class="card" aria-labelledby="move-title">
+            <h2 id="move-title">Déplacer la sélection</h2>
+            <label for="move-destination">Dossier de destination</label>
+            <select id="move-destination"></select>
+            <div class="grid-row">
+              <button class="btn" id="move-cancel">Annuler</button>
+              <button class="btn btn-accent" id="move-confirm">Déplacer</button>
+            </div>
+          </dialog>
           <nav class="film-path" id="film-path" aria-label="Emplacement des films"></nav>
           <dialog id="film-menu" aria-label="Actions de la bibliothèque"></dialog>
           <dialog id="rename-dialog" class="card" aria-labelledby="rename-heading">
@@ -928,13 +1017,22 @@
           <button onclick="sendVideoCmd('stop')" class="btn">Stop</button>
         </div>
         <details id="audio-settings"><summary>Volume, son et image</summary>
-          <div class="row"><button onclick="sendVideoCmd('mute')" class="btn" id="media-mute-btn">Muet</button><input type="range" id="media-volume" aria-label="Volume du réveil" min="0" max="100" value="100" oninput="onVolumeInput(this.value)"></div>
-          <p>Sortie audio</p>
-          <div class="grid-row"><button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">Enceintes</button>
-          <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">TV</button></div>
-          <p>Mode de lecture</p>
-          <div class="grid-row"><button onclick="sendVideoCmd('mode',{mode:'audio'})" class="btn" id="media-audio-mode">Audio seul</button>
-          <button onclick="sendVideoCmd('mode',{mode:'video'})" class="btn btn-accent" id="media-video-mode">Vidéo</button></div>
+          <div class="audio-controls">
+            <div>
+              <p>Volume</p>
+              <div class="row"><button onclick="sendVideoCmd('mute')" class="btn" id="media-mute-btn">Muet</button><input type="range" id="media-volume" aria-label="Volume du réveil" min="0" max="100" value="100" oninput="onVolumeInput(this.value)"></div>
+            </div>
+            <div>
+              <p>Sortie audio</p>
+              <div class="grid-row"><button onclick="sendAudioOutput('speakers')" class="btn" id="audio-output-speakers">Enceintes</button>
+              <button onclick="sendAudioOutput('tv')" class="btn" id="audio-output-tv">TV</button></div>
+            </div>
+            <div>
+              <p>Mode de lecture</p>
+              <div class="grid-row"><button onclick="sendVideoCmd('mode',{mode:'audio'})" class="btn" id="media-audio-mode">Audio seul</button>
+              <button onclick="sendVideoCmd('mode',{mode:'video'})" class="btn btn-accent" id="media-video-mode">Vidéo</button></div>
+            </div>
+          </div>
         </details>
       </aside>
 
@@ -1816,7 +1914,12 @@
           const repeat = document.getElementById('movies-repeat');
           repeat.value = repeat.dataset.mode = data.repeat || 'off';
           renderMoviePlaylist(data.playlist, data.currentIndex);
+        } else if (data.type === 'media_preview_reply') {
+          receivePreview(data);
+        } else if (data.type === 'movie_delete_many_reply') {
+          finishBatch(data);
         } else if (data.type === 'movie_folder_reply') {
+          if (pendingBatch && data.requestId === pendingBatch.requestId) return finishBatch(data);
           if (renameRequest && data.requestId === renameRequest) finishRename(data.error);
           else if (data.error) showToast(data.error);
         } else if (data.type === 'movie_rename_reply') {
@@ -3015,6 +3118,8 @@
     const filmQuery = document.getElementById('movie-filter');
     const allFiles = document.getElementById('film-all');
     allFiles.onclick = () => {
+      mediaKind = 'all';
+      clearPicked();
       if (allFiles.getAttribute('aria-pressed') === 'true') return visitFolder('');
       currentFolder = '';
       filmQuery.value = '';
@@ -3024,10 +3129,113 @@
     const filmSort = document.getElementById('film-sort');
     const folderPicker = document.getElementById('movie-upload-input');
     const filesOnly = document.getElementById('movie-files-only');
-    document.getElementById('choose-files').onclick = () => filesOnly.click();
-    filesOnly.onchange = () => {
-      if (filesOnly.files.length) uploadMovie(filesOnly);
-      filesOnly.value = '';
+    const importDialog = document.getElementById('media-import');
+    const importNote = document.getElementById('import-note');
+    const importSend = document.getElementById('import-send');
+    const selection = new Map();
+    let readingDrop = null;
+
+    function renderSelection() {
+      const list = document.getElementById('import-items');
+      list.replaceChildren();
+      const groups = new Map();
+      let bytes = 0;
+      for (const [path, {file, dirs}] of selection) {
+        bytes += file.size;
+        const key = dirs.length ? dirs[0] + '/' : file.name;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(path);
+      }
+      for (const [name, paths] of groups) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const label = document.createElement('span');
+        label.textContent = name.endsWith('/') ? '📁 ' + name.slice(0,-1) + ' · ' + paths.length : name;
+        const remove = document.createElement('button');
+        remove.className = 'btn';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label','Retirer ' + name);
+        remove.onclick = () => {
+          paths.forEach(path => selection.delete(path));
+          importNote.textContent = '';
+          renderSelection();
+        };
+        row.append(label,remove);
+        list.append(row);
+      }
+      const size = bytes < 1048576 ? Math.ceil(bytes/1024) + ' Ko' :
+        (bytes/1048576).toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' Mo';
+      document.getElementById('import-count').textContent = readingDrop ? 'Lecture des dossiers…' :
+        selection.size ? selection.size + (selection.size === 1 ? ' fichier · ' : ' fichiers · ') + size : '';
+      importSend.disabled = !selection.size || Boolean(readingDrop);
+    }
+    function stageImports(entries) {
+      let skipped = 0;
+      for (const entry of entries) {
+        const path = [...entry.dirs,entry.file.name].join('/');
+        if (!compatibleMedia(entry) || selection.has(path)) skipped++;
+        else selection.set(path,entry);
+      }
+      importNote.textContent = skipped ? skipped + ' élément(s) ignoré(s) (doublon, fichier vide ou format incompatible).' : '';
+      renderSelection();
+    }
+    function importSource(youtube) {
+      document.getElementById('movie-link-form').hidden = !youtube;
+      document.getElementById('local-import').hidden = youtube;
+      importSend.hidden = youtube;
+      document.getElementById('choose-youtube').setAttribute('aria-expanded',String(youtube));
+    }
+    document.getElementById('choose-youtube').onclick = () => {
+      importSource(true);
+      movieLinks.focus();
+    };
+    function openImport() {
+      const busy = !!movieUpload || !!movieUploadQueue.length;
+      document.getElementById('choose-files').disabled = busy;
+      document.getElementById('choose-folders').disabled = busy;
+      importSource(busy);
+      importNote.textContent = '';
+      renderSelection();
+      importDialog.showModal();
+      return true;
+    }
+    document.getElementById('open-import').onclick = openImport;
+    document.getElementById('import-cancel').onclick = () => importDialog.close();
+    importDialog.onclose = () => {
+      readingDrop = null;
+      selection.clear();
+      renderSelection();
+    };
+    document.getElementById('choose-files').onclick = () => { importSource(false); filesOnly.click(); };
+    document.getElementById('choose-folders').onclick = () => {
+      importSource(false);
+      if (!('webkitdirectory' in folderPicker)) {
+        importNote.textContent = 'Ce navigateur ne permet pas de choisir un dossier. Choisis les fichiers ensemble.';
+        return;
+      }
+      folderPicker.click();
+    };
+    for (const picker of [folderPicker,filesOnly]) {
+      picker.onchange = () => {
+        const entries = Array.from(picker.files, file => ({
+          file, dirs:(file.webkitRelativePath || '').split('/').slice(0,-1)
+        }));
+        picker.value = '';
+        if (picker === folderPicker && entries.some(e => !e.dirs.length)) {
+          importNote.textContent = 'Le navigateur ne fournit pas le nom du dossier.';
+          return;
+        }
+        stageImports(entries);
+      };
+    }
+    importSend.onclick = () => {
+      if (!dataConn?.open || !dataConn.callToken) {
+        importNote.textContent = 'Connexion à l’horloge nécessaire. Ta sélection est conservée.';
+        return;
+      }
+      const entries = [...selection.values()];
+      importDialog.close();
+      importMovies(entries);
     };
     const touchFilms = matchMedia('(max-width:740px), (pointer:coarse)');
     let filmFolders = [], filmDrag = null;
@@ -3049,16 +3257,15 @@
     }
     setFilmView(localStorage.getItem('films-display') === 'icons' ? 'icons' : 'list');
     document.getElementById('film-create').onclick = () => openFolderEditor();
-    document.getElementById('film-import').onclick = () => folderPicker.click();
-    folderPicker.onchange = () => {
-      if (folderPicker.files.length) uploadMovie(folderPicker);
-      folderPicker.value = '';
-    };
+    function compatibleMedia({file}) {
+      return file.size > 0 && /\.(mp4|webm|ogg|ogv|mov|m4v|mkv|mp3|m4a|aac|wav|flac|oga|opus|weba)$/i.test(file.name);
+    }
     function importMovies(imports) {
-      const movies = imports.filter(({file}) => /\.(mp4|webm|ogg|ogv|mov|m4v|mkv|mp3|m4a|aac|wav|flac|oga|opus|weba)$/i.test(file.name) && file.size);
+      const movies = imports.filter(compatibleMedia);
       if (!movies.length) return showToast('Aucun fichier audio ou vidéo compatible dans ce dossier.');
       if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
       if (movieUpload || movieUploadQueue.length) return showToast('Un envoi est déjà en cours.');
+      document.getElementById('transfers').open = true;
       filmQuery.value = '';
       renderVideoList(knownVideos);
       const roots = new Set(movies.map(entry => entry.dirs[0]));
@@ -3067,10 +3274,12 @@
         count: movies.length, completed: 0, saved: 0,
         total: movies.reduce((sum, entry) => sum + entry.file.size, 0)
       };
-      movieUploadQueue = movies.map(({file,dirs}) => ({file,location:{parent:'', dirs}}));
+      movieUploadQueue = movies.map(({file,dirs}) => ({file,location:dirs.length ? {parent:'', dirs} : undefined}));
       startNextMovieUpload();
     }
     function visitFolder(id) {
+      mediaKind = 'all';
+      clearPicked();
       allFiles.setAttribute('aria-pressed','false');
       currentFolder = id;
       filmQuery.value = '';
@@ -3140,7 +3349,6 @@
         },'danger');
       }
       action('Nouveau dossier', () => openFolderEditor());
-      if (!item) action('Importer un dossier', () => folderPicker.click());
       if (touchFilms.matches) action('Fermer', () => {});
       filmMenu.style.left = filmMenu.style.top = '';
       filmMenu.showModal();
@@ -3197,19 +3405,176 @@
             : {action:'moveFolder',id:item.id,parent:target});
           return;
         }
+        if (movieUpload || movieUploadQueue.length) return showToast("Un envoi est déjà en cours.");
+        if (readingDrop || (!importDialog.open && !openImport())) return;
+        importSource(false);
+        const drop = readingDrop = Symbol();
+        renderSelection();
         try {
           const entries = Array.from(event.dataTransfer.items,i => i.webkitGetAsEntry?.()).filter(Boolean);
           const imports = [];
           if (entries.length) for (const entry of entries) await readDropped(entry,[],imports);
           else for (const file of event.dataTransfer.files) imports.push({file,dirs:[]});
-          importMovies(imports);
-        } catch { showToast('Impossible de lire ce dossier. Utilise « Importer un dossier ».'); }
+          if (readingDrop === drop && importDialog.open) stageImports(imports);
+        } catch {
+          if (readingDrop === drop) importNote.textContent = 'Lecture impossible. Utilise le bouton Dossiers.';
+        } finally {
+          if (readingDrop === drop) {
+            readingDrop = null;
+            renderSelection();
+          }
+        }
       };
     }
     dropTarget(filmList);
+    dropTarget(importDialog);
     const audioArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><rect x="2" y="4" width="60" height="44" rx="8" fill="#58458a"/><path fill="#fff" d="M25 15l21-5v23a7 5 0 1 1-4-5V18l-13 3v16a7 5 0 1 1-4-5Z"/></svg>';
     const filmArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><rect x="2" y="4" width="60" height="44" rx="8" fill="#203653"/><rect x="6" y="10" width="52" height="32" rx="4" fill="#32758a"/><path d="M26 16v20l17-10z" fill="#dcfff2"/><path stroke="#bce6ed" stroke-width="2.5" stroke-dasharray="5 4" d="M11 7h44M11 45h44"/></svg>';
     const folderArt = '<svg aria-hidden="true" viewBox="0 0 64 52"><path fill="#dc952d" d="M2 9Q2 4 7 4h16l8 7h26q5 0 5 5v27q0 5-5 5H7q-5 0-5-5Z"/><rect x="7" y="15" width="50" height="26" rx="3" fill="#fff3cd"/><rect x="2" y="19" width="60" height="30" rx="5" fill="#ffca55"/></svg>';
+    const byId = id => document.getElementById(id);
+    const picked = new Set();
+    let selecting = false, mediaKind = 'all', visibleMedia = [], pendingBatch;
+    function kindOf(item) {
+      if (!item.src) return 'folder';
+      return item.kind || (/\.(mp3|m4a|aac|wav|flac|oga|opus|weba|ogg)$/i.test(item.src) ? 'audio' : 'video');
+    }
+    function clearPicked() {
+      picked.clear();
+      selecting = false;
+    }
+    function updateBatch() {
+      byId('batch').hidden = !selecting;
+      byId('select-mode').textContent = selecting ? 'Terminer' : 'Sélectionner';
+      byId('select-mode').setAttribute('aria-pressed',String(selecting));
+      byId('batch-count').textContent = picked.size + ' / ' + visibleMedia.length;
+      byId('pick-all').textContent = picked.size && picked.size === visibleMedia.length ? 'Tout désélectionner' : 'Tout sélectionner';
+      for (const id of ['pick-delete','pick-queue','pick-move']) byId(id).disabled = !picked.size || !!pendingBatch;
+      for (const box of filmList.querySelectorAll('input[type=checkbox]')) {
+        box.checked = picked.has(box.value);
+        box.closest('article').classList.toggle('selected',box.checked);
+      }
+    }
+    byId('kinds').onclick = event => {
+      const kind = event.target.dataset.kind;
+      if (!kind) return;
+      mediaKind = kind;
+      clearPicked();
+      if (kind === 'folder') allFiles.setAttribute('aria-pressed','false');
+      renderVideoList(knownVideos);
+    };
+    byId('select-mode').onclick = () => {
+      selecting = !selecting;
+      picked.clear();
+      renderVideoList(knownVideos);
+    };
+    byId('pick-all').onclick = () => {
+      const all = picked.size === visibleMedia.length;
+      picked.clear();
+      if (!all) visibleMedia.forEach(item => picked.add(item.src));
+      updateBatch();
+    };
+    const chosenFiles = () => visibleMedia.filter(item => picked.has(item.src));
+    byId('pick-queue').onclick = () => {
+      const movies = chosenFiles().map(({src,name}) => ({src,title:name}));
+      if (movies.length && sendVideoCmd('movieQueueAddFolder',{movies})) {
+        showToast(movies.length + ' ajout(s) à la playlist');
+        clearPicked();
+        renderVideoList(knownVideos);
+      }
+    };
+    function sendBatch(command) {
+      if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+      if (pendingBatch || !picked.size) return;
+      const requestId = crypto.randomUUID();
+      const sources = [...picked];
+      const timer = setTimeout(() => finishBatch({requestId,error:'Résultat non confirmé. Actualise la liste.'}),60000);
+      pendingBatch = {requestId,timer,sources};
+      updateBatch();
+      dataConn.send({...command,requestId,sources});
+    }
+    function finishBatch(data) {
+      if (!pendingBatch || pendingBatch.requestId !== data.requestId) return;
+      clearTimeout(pendingBatch.timer);
+      const {sources} = pendingBatch;
+      pendingBatch = null;
+      if (!data.error) {
+        const failed = new Set(data.failed || []);
+        for (const src of sources) if (!failed.has(src)) picked.delete(src);
+        if (!picked.size) selecting = false;
+      }
+      showToast(data.error || (data.failed?.length ? data.failed.length + ' suppression(s) impossible(s).' :
+        data.failed ? 'Suppression terminée.' : 'Déplacement terminé.'));
+      renderVideoList(knownVideos);
+    }
+    byId('pick-delete').onclick = () => {
+      const names = chosenFiles().map(item => item.name);
+      if (confirm('Supprimer définitivement ' + names.length + ' fichier(s) du PC de Jacqueline ?\n\n' +
+          names.slice(0,6).join('\n') + (names.length > 6 ? '\n…' : ''))) sendBatch({type:'movie_delete_many'});
+    };
+    byId('pick-move').onclick = () => {
+      const menu = byId('move-destination');
+      menu.replaceChildren(new Option('Mes films (racine)',''));
+      const folders = new Map(filmFolders.map(f=>[f.id,f]));
+      const paths = filmFolders.map(f => {
+        const parts = [];
+        for (let node=f;node;node=folders.get(node.parent)) parts.unshift(node.name);
+        return {id:f.id,name:parts.join(' / ')};
+      });
+      for (const path of paths.sort((a,b)=>a.name.localeCompare(b.name,'fr'))) menu.add(new Option(path.name,path.id));
+      byId('move-dialog').showModal();
+    };
+    byId('move-cancel').onclick = () => byId('move-dialog').close();
+    byId('move-confirm').onclick = () => {
+      byId('move-dialog').close();
+      sendBatch({type:'movie_folder',action:'moveMany',parent:byId('move-destination').value});
+    };
+
+    // Les miniatures visibles sont demandées par le canal appairé, deux à la fois.
+    const previewCache = new Map(), previewRequests = new Map(), previewQueue = new Set();
+    function showPreview(node,image) {
+      if (!image) return;
+      const img = document.createElement('img');
+      img.alt = '';
+      if (node.dataset.kind === 'audio') img.className = 'cover';
+      img.src = 'data:image/jpeg;base64,' + image;
+      node.querySelector('svg')?.replaceWith(img);
+    }
+    function receivePreview({requestId,image}) {
+      const job = previewRequests.get(requestId);
+      if (!job) return;
+      clearTimeout(job.timer);
+      previewRequests.delete(requestId);
+      if (image !== undefined) {
+        if (previewCache.size >= 300) previewCache.delete(previewCache.keys().next().value);
+        previewCache.set(job.key,image);
+        for (const node of previewQueue) if (node.dataset.key === job.key) {
+          showPreview(node,image);
+          previewQueue.delete(node);
+        }
+      }
+      loadPreviews();
+    }
+    function loadPreviews() {
+      if (!dataConn?.open || !dataConn.callToken) return;
+      for (const node of previewQueue) {
+        if (previewRequests.size >= 2) break;
+        const key = node.dataset.key;
+        if ([...previewRequests.values()].some(job=>job.key===key)) continue;
+        const requestId = crypto.randomUUID();
+        const timer = setTimeout(()=>receivePreview({requestId,image:null}),20000);
+        previewRequests.set(requestId,{key,timer});
+        dataConn.send({type:'media_preview',file:node.dataset.file,requestId});
+      }
+    }
+    const previewObserver = new IntersectionObserver(entries => {
+      for (const {target,isIntersecting} of entries) {
+        if (!target.isConnected || !isIntersecting) previewQueue.delete(target);
+        else if (previewCache.has(target.dataset.key)) showPreview(target,previewCache.get(target.dataset.key));
+        else previewQueue.add(target);
+      }
+      loadPreviews();
+    },{rootMargin:'140px'});
+
     function renderVideoList(videos) {
       knownVideos = videos || [];
       const folders = new Map(filmFolders.map(f => [f.id,f]));
@@ -3233,15 +3598,24 @@
       const contents = flat ? knownVideos : [...filmFolders,...knownVideos];
       const counts = new Map();
       for (const item of contents) counts.set(item.parent,(counts.get(item.parent)||0)+1);
-      const matches = contents.filter(item => query ? item.name.toLocaleLowerCase('fr').includes(query)
-        : flat || (item.parent || '') === currentFolder);
+      const matches = contents.filter(item => {
+        if (mediaKind !== 'all' && kindOf(item) !== mediaKind) return false;
+        return query ? item.name.toLocaleLowerCase('fr').includes(query) : flat || (item.parent || '') === currentFolder;
+      });
+      for (const button of byId('kinds').children) button.setAttribute('aria-pressed',String(button.dataset.kind === mediaKind));
+      byId('select-mode').hidden = mediaKind === 'folder';
       matches.sort(compareFilms);
+      visibleMedia = matches.filter(item=>item.src);
+      const visible = new Set(visibleMedia.map(item=>item.src));
+      for (const src of picked) if (!visible.has(src)) picked.delete(src);
+      previewObserver.disconnect();
+      previewQueue.clear();
       filmList.replaceChildren();
       if (!matches.length) {
         const empty = document.createElement('p');
         empty.className = 'empty';
-        empty.textContent = query ? 'Aucun résultat dans la bibliothèque.' :
-          touchFilms.matches ? 'Ce dossier est vide.' : 'Dépose des films ou un dossier ici.';
+        empty.textContent = query || mediaKind !== 'all' ? 'Aucun résultat dans la bibliothèque.' :
+          touchFilms.matches ? 'Ce dossier est vide.' : 'Dépose des fichiers ou des dossiers ici.';
         filmList.append(empty);
       }
       for (const item of matches) {
@@ -3249,7 +3623,7 @@
         row.className = 'film-item';
         if (item.src && item.src === lastVideoSrc) row.classList.add('playing');
         row.oncontextmenu = e => showFilmMenu(e,item);
-        row.draggable = !touchFilms.matches;
+        row.draggable = !touchFilms.matches && !selecting;
         row.onclick = event => {
           if (event.target === row) showFilmMenu(event,item);
         };
@@ -3267,8 +3641,15 @@
         const main = document.createElement('button');
         main.className = 'film-main';
         const ext = item.src?.split('.').pop().toLowerCase();
-        const audio = /^(mp3|m4a|aac|wav|flac|oga|opus|weba)$/.test(ext);
+        const audio = kindOf(item) === 'audio';
         main.innerHTML = !item.src ? folderArt : audio ? audioArt : filmArt;
+        if (item.src && item.fileName) {
+          main.dataset.file = item.fileName;
+          main.dataset.key = JSON.stringify([item.src,item.modifiedAt,item.size]);
+          main.dataset.kind = kindOf(item);
+          if (previewCache.has(main.dataset.key)) showPreview(main,previewCache.get(main.dataset.key));
+          else previewObserver.observe(main);
+        }
         const caption = document.createElement('span');
         caption.textContent = item.name;
         const meta = document.createElement('small');
@@ -3285,6 +3666,23 @@
           if (touchFilms.matches) return showFilmMenu(event,item);
           playRemoteVideo(item.src,item.name);
         };
+        if (selecting && item.src) {
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.value = item.src;
+          box.setAttribute('aria-label','Sélectionner ' + item.name);
+          box.onchange = () => {
+            if (box.checked) picked.add(item.src);
+            else picked.delete(item.src);
+            updateBatch();
+          };
+          main.onclick = () => box.click();
+          row.onclick = e => { if (e.target === row) box.click(); };
+          row.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); };
+          row.append(box,main);
+          filmList.append(row);
+          continue;
+        }
         row.append(main);
         function control(icon,label,fn,cls) {
           const button = document.createElement('button');
@@ -3302,6 +3700,7 @@
         control('•••','Actions',e=>showFilmMenu(e,item),'more');
         filmList.append(row);
       }
+      updateBatch();
     }
     touchFilms.addEventListener('change',()=>renderVideoList(knownVideos));
 
@@ -3341,7 +3740,7 @@
     let submittedLinks;
     document.getElementById('movie-link-form').onsubmit = event => {
       event.preventDefault();
-      if (!dataConn?.open || !dataConn.callToken) return showToast('Connexion à l’horloge nécessaire.');
+      if (!dataConn?.open || !dataConn.callToken) return downloadFeedback.textContent = 'Connexion à l’horloge nécessaire.';
       const urls = movieLinks.value.trim().split(/\s+/).filter(Boolean);
       if (!urls.length) return;
       const requestId = crypto.randomUUID();
@@ -3362,14 +3761,39 @@
       const lines = rejected.map(r => r.error + ' ' + r.url);
       if (data.added) lines.unshift(data.added === 1 ? '1 lien ajouté.' : data.added + ' liens ajoutés.');
       downloadFeedback.textContent = lines.join('\n');
+      if (data.added) {
+        document.getElementById('transfers').open = true;
+        refreshMovieList();
+        if (!rejected.length && !selection.size && !readingDrop && importDialog.open && !document.getElementById('movie-link-form').hidden) {
+          importDialog.close();
+          showToast(lines[0]);
+          downloadFeedback.textContent = '';
+        }
+      }
     }
 
+    let transferJobs = [];
+    function updateTransfers() {
+      const panel = document.getElementById('transfers');
+      const active = transferJobs.filter(job=>!['done','error','paused'].includes(job.status)).length;
+      const parts = [];
+      if (folderProgress) parts.push((movieUpload?.paused ? 'Envoi en pause · ' : 'Envoi ') + document.getElementById('folder-progress-bar').value + ' %');
+      if (active) parts.push(active + ' en téléchargement');
+      const errors = transferJobs.filter(job=>job.status === 'error').length;
+      if (errors) parts.push(errors + ' en erreur');
+      const paused = transferJobs.filter(job=>job.status === 'paused').length;
+      if (paused) parts.push(paused + ' en pause');
+      document.getElementById('transfer-count').textContent = parts.join(' · ');
+      panel.hidden = !transferJobs.length && !document.getElementById('movie-upload-status').textContent;
+    }
     function renderDownloads({ storage, jobs }) {
       if (storage) {
         const go = bytes => (bytes / (1024 ** 3)).toLocaleString('fr-FR', { maximumFractionDigits:1 });
         document.getElementById('movie-storage').textContent = go(storage.used) + ' Go / ' + go(storage.quota) + ' Go';
       }
       if (!Array.isArray(jobs)) return;
+      transferJobs = jobs;
+      updateTransfers();
       const list = document.getElementById('movie-jobs');
       const labels = { queued:'En attente', preparing:'Analyse…', downloading:'Téléchargement', merging:'Assemblage…',
         paused:'En pause', pausing:'Mise en pause…', cancelling:'Annulation…', done:'Ajouté aux films' };
@@ -3430,41 +3854,13 @@
       sendVideoCmd('list');
     }
 
-    function uploadMovie(input = document.getElementById('movie-upload-input')) {
-      if (!dataConn?.callToken || !dataConn.open) {
-        showToast("Non connecté.");
-        return;
-      }
-      if (movieUpload?.paused) {
-        if (input.files.length) return showToast('Reprends d’abord l’envoi en pause.');
-        document.getElementById('resume-upload').hidden = true;
-        movieUpload.paused = false;
-        movieUpload.retries = 0;
-        resumeMovieUpload();
-        return;
-      }
-      if (movieUpload || movieUploadQueue.length) {
-        showToast("Un envoi est déjà en cours.");
-        return;
-      }
-      const files = Array.from(input.files);
-      if (!files.length) {
-        showToast("Sélectionnez au moins un film avant l'envoi.");
-        return;
-      }
-
-      if (input.hasAttribute?.('webkitdirectory')) {
-        const imports = files.map(file => ({
-          file, dirs:(file.webkitRelativePath || '').split('/').slice(0,-1)
-        }));
-        if (imports.some(entry => !entry.dirs.length)) {
-          return showToast('Le navigateur ne fournit pas le nom du dossier. Essaie le glisser-déposer sur PC.');
-        }
-        return importMovies(imports);
-      }
-      document.getElementById('folder-progress').hidden = true;
-      movieUploadQueue = files.map(file => ({file}));
-      startNextMovieUpload();
+    function resumePausedUpload() {
+      if (!movieUpload?.paused) return;
+      if (!dataConn?.open || !dataConn.callToken) return showToast('Non connecté.');
+      document.getElementById('resume-upload').hidden = true;
+      movieUpload.paused = false;
+      movieUpload.retries = 0;
+      resumeMovieUpload();
     }
 
     function startNextMovieUpload() {
@@ -3475,6 +3871,7 @@
         visitFolder('');
         refreshMovieList();
         folderProgress = null;
+        updateTransfers();
         return;
       }
 
@@ -3493,8 +3890,9 @@
       const percent = completed === count ? 100 : Math.min(99, Math.floor(100 * bytes / total));
       document.getElementById('folder-progress').hidden = false;
       document.getElementById('folder-progress-label').textContent =
-        `📁 ${name} · ${percent} % · ${completed}/${count} ${count === 1 ? 'film enregistré' : 'films enregistrés'}`;
+        `📁 ${name} · ${percent} % · ${completed}/${count} ${count === 1 ? 'fichier enregistré' : 'fichiers enregistrés'}`;
       document.getElementById('folder-progress-bar').value = percent;
+      updateTransfers();
     }
 
     function clearMovieUploadRequest(upload) {
@@ -3509,6 +3907,7 @@
       movieUploadQueue = [];
       setMovieUploadStatus(message);
       folderProgress = null;
+      updateTransfers();
       showToast(message);
     }
 
@@ -3521,7 +3920,6 @@
       if (++upload.retries > 4) {
         upload.paused = true;
         document.getElementById('resume-upload').hidden = false;
-        document.getElementById('transfer').open = true;
         setMovieUploadStatus(`Envoi de ${upload.file.name} en pause. Appuie sur « Reprendre l’envoi ».`);
         return;
       }
