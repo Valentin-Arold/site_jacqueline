@@ -425,6 +425,8 @@
     .grip[data-corner="sw"] {bottom:0;left:0;transform:rotate(-90deg);cursor:nesw-resize}
     .grip[data-corner="se"] {bottom:0;right:0;transform:rotate(180deg)}
     .tv-heading {flex-wrap:wrap}
+    #tab-bbox .tv-heading h2 {min-width:max-content}
+    .bbox-power {margin-left:auto;display:flex;align-items:center;gap:10px}
     .tv-heading h2 {flex:1}
     .tv-heading span {font-size:13px;font-weight:600;white-space:nowrap}
     .camera-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
@@ -769,7 +771,7 @@
 
 <section id="tab-bbox" class="tab-panel active remote">
       <div class="card dark">
-        <div class="row"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendBboxCmd('power')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div>
+        <div class="row tv-heading"><h2><svg class="ico" aria-hidden="true"><use href="#i-screen"/></svg> Télécommande</h2><div class="bbox-power"><span id="bbox-badge" role="status">⚪ État inconnu</span><button class="btn power" aria-label="Allumer ou éteindre" onclick="sendBboxCmd('power')"><svg class="ico" aria-hidden="true"><use href="#i-power"/></svg></button></div></div>
         <div class="grid-row"><button class="btn " onclick="sendBboxCmd('home')"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Accueil</button>
           <button class="btn " onclick="sendBboxCmd('return')"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Retour</button></div>
         <div class="dial"><button class="btn up" aria-label="Haut" onclick="sendBboxCmd('up')"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg></button>
@@ -1863,6 +1865,7 @@
         if (!conn.callToken) return authenticate(data).catch(() => conn.close());
         conn.waitingSince = 0;
         if (data.type === 'clock_view_status') return conn.clockViewStatus?.(data);
+        if (data.type === 'bbox_power') return updateBboxPower(data.power);
         if (data.type === 'clock_pong') return;
         if (data.type?.startsWith?.('reminder_')) return remindersUI.receive(data);
         if (data.type === 'camera_ptz') {
@@ -1949,6 +1952,7 @@
         stopCamera('En attente de connexion', false);
         remindersUI.disconnect();
         updatePhilipsStatusText(null);
+        updateBboxPower('unknown');
         if (movieUpload && !movieUpload.paused) {
           clearMovieUploadRequest(movieUpload);
           setMovieUploadStatus(`Connexion interrompue : reprise de ${movieUpload.file.name} à la reconnexion…`);
@@ -2857,6 +2861,15 @@
       const ytUrl = `https://www.youtube.com/watch?v=${normalizedId}`;
       if (!sendVideoCmd('sendUrl', { url: ytUrl, title: title })) return;
       showToast(`Envoi : ${title}`);
+    }
+
+    let bboxExpiry;
+    function updateBboxPower(power) {
+      clearTimeout(bboxExpiry);
+      const labels = {on:'🟢 Allumée', standby:'🔴 En veille', unreachable:'🟠 Injoignable', unknown:'⚪ État inconnu'};
+      const badge = document.getElementById('bbox-badge');
+      badge.textContent = labels[power] || labels.unknown;
+      if (power !== 'unknown') bboxExpiry = setTimeout(() => updateBboxPower('unknown'), 65000);
     }
 
     function sendBboxCmd(cmd) {
